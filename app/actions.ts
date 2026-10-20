@@ -52,6 +52,22 @@ export async function signOut() {
 // Request
 // ---------------------------------------------------------------------------
 
+// Matches the requests_radius_max check; the form offers up to 25 km.
+const MAX_RADIUS_KM = 50;
+
+// Check constraints from 0004_abuse.sql, by name, in words people can act on.
+const CHECK_MESSAGES: Record<string, string> = {
+  requests_notes_no_contact:
+    "Please leave phone numbers, emails, links and social handles out of your notes. Contact details are shared once you both connect.",
+  profiles_display_name_clean: "Your name can be up to 40 characters, without links or contact details.",
+  profiles_org_clean: "Company or school can be up to 60 characters, without links or contact details.",
+};
+
+function friendlyCheckError(message: string) {
+  const hit = Object.keys(CHECK_MESSAGES).find((name) => message.includes(name));
+  return hit ? CHECK_MESSAGES[hit] : message;
+}
+
 export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormState> {
   const supabase = await createClient();
   const {
@@ -102,18 +118,23 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
     const radius = Number(str(fd, "want_radius_km") ?? 8);
     Object.assign(row, {
       want_label: place.label, want_lat: place.lat, want_lng: place.lng,
-      want_radius_km: Number.isFinite(radius) && radius > 0 ? radius : 8,
+      want_radius_km: Number.isFinite(radius) && radius > 0 && radius <= MAX_RADIUS_KM ? radius : 8,
       want_from: from, want_to: to, max_budget: int(fd, "max_budget"),
     });
   }
 
-  const { error } = await supabase.from("requests").upsert(row, { onConflict: "user_id" });
-  if (error) return { error: error.message };
-
-  await supabase
+  const { error: profileError } = await supabase
     .from("profiles")
     .update({ display_name: str(fd, "display_name"), org: str(fd, "org") })
     .eq("id", user.id);
+  if (profileError) return { error: friendlyCheckError(profileError.message) };
+
+  // Users can't write requests directly (0004_abuse.sql): the place has to come from the
+  // index above, so the write goes through the service role.
+  const admin = createServiceClient();
+  if (!admin) return { error: "Saving is unavailable right now. Please try again later." };
+  const { error } = await admin.from("requests").upsert(row, { onConflict: "user_id" });
+  if (error) return { error: friendlyCheckError(error.message) };
 
   revalidatePath("/matches");
   redirect("/matches");
@@ -123,7 +144,7 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
 // Interest / connections
 // ---------------------------------------------------------------------------
 
-export async function setInterest(fd: FormData) {
+export async function setInterest(fd: FormData): Promise<FormState> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -131,20 +152,23 @@ export async function setInterest(fd: FormData) {
   if (!user) redirect("/login");
 
   const toUser = str(fd, "to_user");
-  if (!toUser) return;
+  if (!toUser) return {};
 
   if (fd.get("interested") === "false") {
     await supabase.from("interests").delete().eq("from_user", user.id).eq("to_user", toUser);
     revalidatePath("/matches");
-    return;
+    return {};
   }
 
   const { error } = await supabase.from("interests").insert({ from_user: user.id, to_user: toUser });
+  // PT429 comes from the interests_rate_limit trigger.
+  if (error?.code === "PT429") return { error: "You've reached today's connect limit. Try again tomorrow." };
   if (error && error.code !== "23505") throw new Error(error.message);
 
   if (!error) await notifyInterest(user.id, toUser);
   revalidatePath("/matches");
   revalidatePath("/connections");
+  return {};
 }
 
 async function notifyInterest(fromUser: string, toUser: string) {
@@ -158,6 +182,14 @@ async function notifyInterest(fromUser: string, toUser: string) {
   const from = profiles?.find((p) => p.id === fromUser);
   const to = profiles?.find((p) => p.id === toUser);
   if (!from || !to) return;
+
+  // Each email goes out once, however often someone hits Undo and Connect again.
+  const { data: firstTime } = await admin.rpc("claim_notice", {
+    p_kind: reverse ? "match" : "interest",
+    p_from: fromUser,
+    p_to: toUser,
+  });
+  if (!firstTime) return;
 
   if (reverse) {
     const body = (other: typeof from) =>

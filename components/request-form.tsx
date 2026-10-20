@@ -351,11 +351,11 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="name" className="label">First name</label>
-                <input id="name" value={name} onChange={(e) => setName(e.target.value)} className="input py-3" />
+                <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="input py-3" />
               </div>
               <div>
                 <label htmlFor="org" className="label">Company or school</label>
-                <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} className="input py-3" placeholder="Microsoft intern · TAMU" />
+                <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} maxLength={60} className="input py-3" placeholder="Microsoft intern · TAMU" />
               </div>
             </div>
             {needsPlace && (
@@ -375,6 +375,9 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
                 className="input"
                 placeholder="Furnished, has parking, quiet roommates, no pets…"
               />
+              <p className="mt-1.5 text-xs text-muted">
+                No phone numbers, emails or links. Contact details are shared once you both connect.
+              </p>
             </div>
           </>
         )}

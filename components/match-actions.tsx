@@ -33,6 +33,7 @@ export function MatchActions({
   theyAreInterested: boolean;
 }) {
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string>();
   const celebrate = useContext(MatchMomentContext);
   const mutual = iAmInterested && theyAreInterested;
 
@@ -41,12 +42,18 @@ export function MatchActions({
       const fd = new FormData();
       fd.set("to_user", userId);
       fd.set("interested", String(interested));
-      await setInterest(fd);
-      if (interested && theyAreInterested) celebrate();
+      const { error } = await setInterest(fd);
+      setError(error);
+      if (!error && interested && theyAreInterested) celebrate();
     });
 
   return (
     <>
+      {error && (
+        <p role="alert" className="mb-2 text-xs text-clay">
+          {error}
+        </p>
+      )}
       {mutual ? (
         <Link href="/connections" className="btn group w-full">
           <CheckIcon className="h-4 w-4" /> See their email
