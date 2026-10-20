@@ -1,106 +1,55 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { reportUser, setEmailDigest, setInterest } from "@/app/actions";
+import { reportUser, setEmailDigest } from "@/app/actions";
+import { SubmitButton } from "@/components/buttons";
+import { BellIcon, FlagIcon } from "@/components/icons";
+import { MatchActions, MatchMomentProvider } from "@/components/match-actions";
+import { MatchCardView, type MySide } from "@/components/match-card";
 import { rankMatches, type Candidate, type MatchType, type ScoredMatch } from "@/lib/matching";
-import { describeMatch } from "@/lib/describe";
 import { createClient } from "@/lib/supabase/server";
 
-const fmtDate = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+const FILTERS: { value: MatchType | "all"; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "swap", label: "Swaps" },
+  { value: "move_in", label: "Places for you" },
+  { value: "move_out", label: "For your place" },
+];
 
-const TAG: Record<MatchType, { label: string; className: string }> = {
-  swap: { label: "⇄ Swap", className: "bg-forest text-cream" },
-  move_in: { label: "Place for you", className: "bg-clay/15 text-clay" },
-  move_out: { label: "Could take your place", className: "bg-ink/10 text-ink" },
-};
-
-function Fact({ icon, children }: { icon: string; children: React.ReactNode }) {
+function Report({ userId }: { userId: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="text-muted">{icon}</span>
-      {children}
-    </span>
+    <details className="group relative">
+      <summary
+        aria-label="Report this listing"
+        title="Report"
+        className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-cream hover:text-ink [&::-webkit-details-marker]:hidden"
+      >
+        <FlagIcon className="h-4 w-4" />
+      </summary>
+      <form action={reportUser} className="card absolute bottom-12 right-0 z-10 w-72 animate-fade-in space-y-3 p-4">
+        <input type="hidden" name="reported_user" value={userId} />
+        <label className="block text-sm font-medium">What&apos;s wrong with this listing?</label>
+        <input name="reason" required placeholder="Looks like a scam, fake photos…" className="input" />
+        <SubmitButton className="btn w-full py-2 text-xs" pendingLabel="Sending">Send report</SubmitButton>
+      </form>
+    </details>
   );
 }
 
-function MatchCard({ m }: { m: ScoredMatch }) {
-  const mutual = m.i_am_interested && m.they_are_interested;
-  const { title, body } = describeMatch(m);
-  const showsTheirPlace = m.type !== "move_out";
-
+function Card({ m, me, top = false }: { m: ScoredMatch; me: MySide; top?: boolean }) {
   return (
-    <li className="card space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`pill ${TAG[m.type].className}`}>{TAG[m.type].label}</span>
-        {m.same_domain && (
-          <span className="pill bg-sage text-forest">
-            {m.their_email_kind === "school" ? "🎓 Same school as you" : "💼 Same company as you"}
-          </span>
-        )}
-        {m.they_are_interested && !mutual && (
-          <span className="pill bg-clay text-cream">★ Wants to connect with you</span>
-        )}
-      </div>
-
-      <div>
-        <h3 className="display text-2xl leading-snug">{title}</h3>
-        <p className="mt-1 text-muted">{body}</p>
-      </div>
-
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {showsTheirPlace ? (
-          <>
-            <Fact icon="📅">{fmtDate(m.have_from)} – {fmtDate(m.have_to)}</Fact>
-            {m.have_rent != null && <Fact icon="💵">${m.have_rent.toLocaleString()}/mo</Fact>}
-            {m.theirs_km != null && <Fact icon="📍">{(m.theirs_km * 0.621).toFixed(1)} mi from where you need to be</Fact>}
-          </>
-        ) : (
-          <>
-            <Fact icon="📅">{fmtDate(m.want_from)} – {fmtDate(m.want_to)}</Fact>
-            {m.max_budget != null && <Fact icon="💵">Budget up to ${m.max_budget.toLocaleString()}/mo</Fact>}
-          </>
-        )}
-      </div>
-
-      {m.notes && (
-        <p className="border-l-2 border-sand pl-4 font-serif text-[15px] italic leading-relaxed text-muted">
-          {m.notes}
-        </p>
-      )}
-
-      <div className="flex items-center justify-between gap-3 border-t border-sand pt-4">
-        {mutual ? (
-          <Link href="/connections" className="btn">🎉 Connected: see their email</Link>
-        ) : m.i_am_interested ? (
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-forest">✓ Request sent. We&apos;ll email you if they connect too.</span>
-            <form action={setInterest}>
-              <input type="hidden" name="to_user" value={m.user_id} />
-              <input type="hidden" name="interested" value="false" />
-              <button className="text-xs text-muted underline-offset-2 hover:underline">Undo</button>
-            </form>
-          </div>
-        ) : (
-          <form action={setInterest}>
-            <input type="hidden" name="to_user" value={m.user_id} />
-            <input type="hidden" name="interested" value="true" />
-            <button className="btn">{m.they_are_interested ? "Connect back" : "Connect"}</button>
-          </form>
-        )}
-        <details className="relative text-xs text-muted">
-          <summary className="cursor-pointer list-none hover:text-ink">Report</summary>
-          <form action={reportUser} className="card absolute bottom-7 right-0 z-10 flex w-72 gap-2 p-3">
-            <input type="hidden" name="reported_user" value={m.user_id} />
-            <input name="reason" required placeholder="What's wrong?" className="input py-1.5 text-xs" />
-            <button className="btn px-3 py-1.5 text-xs">Send</button>
-          </form>
-        </details>
-      </div>
+    <li>
+      <MatchCardView
+        m={m}
+        me={me}
+        top={top}
+        actions={<MatchActions userId={m.user_id} iAmInterested={m.i_am_interested} theyAreInterested={m.they_are_interested} />}
+        report={<Report userId={m.user_id} />}
+      />
     </li>
   );
 }
 
-export default async function MatchesPage() {
+export default async function MatchesPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -109,63 +58,131 @@ export default async function MatchesPage() {
 
   const { data: me } = await supabase
     .from("requests")
-    .select("have_label, want_label, have_rent, want_from, want_to, max_budget, want_radius_km, active")
+    .select("have_label, want_label, have_rent, have_from, have_to, want_from, want_to, max_budget, want_radius_km, active")
     .eq("user_id", user.id)
     .maybeSingle();
   if (!me) redirect("/request");
 
-  const [{ data, error }, { data: profile }] = await Promise.all([
+  const [{ data, error }, { data: profile }, { type }] = await Promise.all([
     supabase.rpc("find_matches"),
     supabase.from("profiles").select("email_digest").eq("id", user.id).single(),
+    searchParams,
   ]);
   const digestOn = profile?.email_digest ?? true;
   const matches = rankMatches((data ?? []) as Candidate[], me);
+  const filter = FILTERS.some((f) => f.value === type) ? (type as MatchType | "all") : "all";
+  const count = (v: MatchType | "all") => (v === "all" ? matches.length : matches.filter((m) => m.type === v).length);
+  const shown = filter === "all" ? matches : matches.filter((m) => m.type === filter);
+
+  // Like Hinge's "Likes you": people waiting on you go first, in their own section.
+  const wantsYou = filter === "all" ? shown.filter((m) => m.they_are_interested && !m.i_am_interested) : [];
+  const rest = shown.filter((m) => !wantsYou.includes(m));
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 px-5 py-14">
-      <div className="space-y-3">
-        <h1 className="display text-4xl">
-          {matches.length === 0 ? "No matches yet" : `${matches.length} ${matches.length === 1 ? "match" : "matches"} for you`}
+    <MatchMomentProvider>
+    <div className="mx-auto max-w-5xl space-y-10 px-5 py-12 sm:py-14">
+      <header className="animate-fade-up space-y-2">
+        <h1 className="display text-4xl sm:text-5xl">
+          {matches.length === 0
+            ? "No matches yet"
+            : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}
         </h1>
         <p className="text-muted">
-          {me.want_label && <>You need a place near <span className="text-ink">{me.want_label}</span>. </>}
-          {me.have_label && <>You&apos;re leaving a place in <span className="text-ink">{me.have_label}</span>. </>}
-          <Link href="/request" className="text-forest underline-offset-2 hover:underline">Edit</Link>
+          {[me.want_label && `Near ${me.want_label}`, me.have_label && `leaving ${me.have_label}`]
+            .filter(Boolean)
+            .join(", ")}
+          {" · "}
+          <Link href="/request" className="link">Edit</Link>
         </p>
-      </div>
-
-      <ol className="grid grid-cols-3 gap-2 rounded-xl bg-sage/50 p-4 text-center text-xs text-forest sm:text-sm">
-        <li><span className="font-semibold">1.</span> Tap Connect</li>
-        <li><span className="font-semibold">2.</span> They connect too</li>
-        <li><span className="font-semibold">3.</span> You both get emails</li>
-      </ol>
+      </header>
 
       {!me.active && (
-        <p className="rounded-xl border border-clay/30 bg-clay/10 px-5 py-4 text-sm text-clay">
-          Your listing is hidden, so nobody can find you. <Link href="/request" className="font-medium underline">Show it again</Link>
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-clay/30 bg-clay/10 px-5 py-4 text-sm text-clay">
+          <span>Your listing is hidden, so nobody can find you.</span>
+          <Link href="/request" className="font-medium underline underline-offset-2">Show it again</Link>
+        </div>
       )}
       {error && <p className="text-sm text-clay">Couldn&apos;t load matches: {error.message}</p>}
 
-      {matches.length === 0 ? (
-        <div className="card py-12 text-center">
-          <p className="text-muted">
-            New interns join every day. We&apos;ll email you as soon as someone fits your plans.
-          </p>
-        </div>
-      ) : (
-        <ul className="space-y-5">
-          {matches.map((m) => (
-            <MatchCard key={m.request_id} m={m} />
-          ))}
-        </ul>
+      {matches.length > 1 && (
+        <nav className="-mx-5 overflow-x-auto px-5" aria-label="Filter matches">
+          <div className="flex w-max gap-1 rounded-full border border-sand/80 bg-paper/70 p-1">
+            {FILTERS.filter((f) => f.value === "all" || f.value === filter || count(f.value) > 0).map((f) => {
+              const active = filter === f.value;
+              return (
+                <Link
+                  key={f.value}
+                  href={f.value === "all" ? "/matches" : `/matches?type=${f.value}`}
+                  scroll={false}
+                  aria-current={active ? "true" : undefined}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm transition ${
+                    active ? "bg-ink text-cream" : "text-muted hover:bg-sand/50 hover:text-ink"
+                  }`}
+                >
+                  {f.label}
+                  <span className={`text-[11px] tabular-nums ${active ? "text-cream/60" : "text-muted/70"}`}>{count(f.value)}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
-      <form action={setEmailDigest} className="flex items-center justify-center gap-2 pt-4 text-xs text-muted">
+      {wantsYou.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <span className="h-2 w-2 rounded-full bg-clay" /> Wants to connect with you
+          </h2>
+          <ul className="grid items-start gap-6 md:grid-cols-2">
+            {wantsYou.map((m) => (
+              <Card key={m.request_id} m={m} me={me} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {shown.length === 0 ? (
+        <div className="card flex flex-col items-center px-6 py-14 text-center">
+          <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage text-forest">
+            <BellIcon className="h-6 w-6" />
+          </span>
+          <p className="display text-2xl">{matches.length === 0 ? "We're on the lookout" : "Nothing here"}</p>
+          <p className="mt-2 max-w-sm text-muted">
+            {matches.length === 0
+              ? "We'll email you as soon as someone fits your plans."
+              : "Try another filter."}
+          </p>
+          {matches.length === 0 && (
+            <Link href="/request" className="btn-ghost mt-6">Widen your search</Link>
+          )}
+        </div>
+      ) : (
+        rest.length > 0 && (
+          <section className="space-y-4">
+            {wantsYou.length > 0 && <h2 className="text-sm font-semibold">More matches</h2>}
+            <ul className="grid items-start gap-6 md:grid-cols-2">
+              {rest.map((m) => (
+                <Card key={m.request_id} m={m} me={me} top={filter === "all" && m === matches[0] && matches.length > 1} />
+              ))}
+            </ul>
+          </section>
+        )
+      )}
+
+      <form action={setEmailDigest} className="flex items-center justify-center gap-3 text-sm text-muted">
         <input type="hidden" name="on" value={digestOn ? "false" : "true"} />
-        <span>Daily email when new matches appear: {digestOn ? "on" : "off"}.</span>
-        <button className="text-forest underline-offset-2 hover:underline">Turn {digestOn ? "off" : "on"}</button>
+        <BellIcon className="h-4 w-4" />
+        <span>Email me new matches</span>
+        <button
+          role="switch"
+          aria-checked={digestOn}
+          aria-label={`Turn daily email ${digestOn ? "off" : "on"}`}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition ${digestOn ? "bg-forest" : "bg-sand"}`}
+        >
+          <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-paper shadow transition ${digestOn ? "translate-x-4" : ""}`} />
+        </button>
       </form>
     </div>
+    </MatchMomentProvider>
   );
 }

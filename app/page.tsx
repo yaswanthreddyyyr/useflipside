@@ -1,183 +1,281 @@
 import Link from "next/link";
+import {
+  ArrowRightIcon,
+  ChevronDownIcon,
+  GiftIcon,
+  LockIcon,
+  ShieldIcon,
+  SparkIcon,
+  SwapIcon,
+} from "@/components/icons";
+import { MatchCardView, type MySide } from "@/components/match-card";
 import { LogoMark } from "@/components/logo";
-
-function PlaceTicket({
-  who,
-  has,
-  needs,
-  dates,
-  tone,
-  className = "",
-}: {
-  who: string;
-  has: string;
-  needs: string;
-  dates: string;
-  tone: "forest" | "clay";
-  className?: string;
-}) {
-  const accent = tone === "forest" ? "bg-forest" : "bg-clay";
-  return (
-    <div className={`card overflow-hidden p-0 ${className}`}>
-      <div className={`h-1.5 ${accent}`} />
-      <div className="space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-muted">{who}</span>
-          <span className="text-[11px] text-muted">{dates}</span>
-        </div>
-        <div>
-          <div className="label mb-0.5">Lives in</div>
-          <div className="display text-2xl">{has}</div>
-        </div>
-        <div className="border-t border-dashed border-sand pt-3">
-          <div className="label mb-0.5">Works in</div>
-          <div className="display text-2xl text-muted">{needs}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import { Ticket } from "@/components/ticket";
+import type { ScoredMatch } from "@/lib/matching";
 
 function HeroArt() {
   return (
-    <div className="relative mx-auto h-[560px] w-full max-w-[26rem]">
-      <div className="absolute inset-x-4 inset-y-10 rounded-[2.5rem] bg-sage/60" />
-      <PlaceTicket
+    <div className="relative mx-auto h-[500px] w-full max-w-[25rem] sm:h-[540px]">
+      {/* Backdrop: soft sage panel with a dotted "map" grid */}
+      <div className="absolute inset-x-6 inset-y-12 rounded-[2.5rem] bg-sage/70" />
+      <div
+        className="absolute inset-x-6 inset-y-12 rounded-[2.5rem] opacity-60"
+        style={{
+          backgroundImage: "radial-gradient(rgb(29 74 55 / 0.18) 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+          maskImage: "radial-gradient(ellipse at center, #000 40%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at center, #000 40%, transparent 75%)",
+        }}
+      />
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 540" fill="none" aria-hidden="true">
+        <path d="M120 190 C 40 300, 360 240, 280 360" stroke="#1d4a37" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="4 6" />
+      </svg>
+
+      <Ticket
         who="You"
-        has="Redmond"
-        needs="Bellevue"
+        lives="Boston"
+        works="Austin"
         dates="May 18 – Aug 28"
+        detail="1 bedroom · $1,650/mo"
         tone="clay"
-        className="absolute left-0 top-0 w-64 -rotate-3 sm:w-72"
+        className="absolute left-0 top-0 w-[19rem] -rotate-[4deg] animate-float sm:w-[21rem]"
       />
-      <PlaceTicket
+      <Ticket
         who="Your flipside"
-        has="Bellevue"
-        needs="Redmond"
-        dates="May 18 – Aug 28"
+        lives="Austin"
+        works="Boston"
+        dates="May 20 – Aug 30"
+        detail="Studio · $1,400/mo"
         tone="forest"
-        className="absolute bottom-0 right-0 w-64 rotate-2 sm:w-72"
+        className="absolute bottom-0 right-0 w-[19rem] rotate-[3deg] animate-float [animation-delay:-3.5s] sm:w-[21rem]"
       />
-      <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cream p-2 shadow-lg">
-        <LogoMark className="h-14 w-14" />
+
+      <div className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-full border border-sand bg-paper py-2 pl-2 pr-4 shadow-lift">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-cream">
+          <SwapIcon className="h-4 w-4" />
+        </span>
+        <span className="whitespace-nowrap text-left leading-tight">
+          <span className="block text-sm font-semibold">Perfect swap</span>
+          <span className="block text-[11px] text-muted">Covers 97% of your dates</span>
+        </span>
       </div>
     </div>
   );
 }
 
-const MATCH_KINDS = [
-  {
-    name: "The swap",
-    body: "You have their city, they have yours, across town or across the country. Trade places for the summer.",
-  },
-  {
-    name: "The move-in",
-    body: "Someone is leaving a place right where you need to be. Take over their sublease.",
-  },
-  {
-    name: "The hand-off",
-    body: "Leaving your college apartment for the summer? Someone is arriving there. Hand them your keys and stop paying for an empty room.",
-  },
-];
+const METROS = ["Seattle", "Bay Area", "New York", "Boston", "Austin", "Chicago", "D.C.", "Los Angeles"];
 
 const STEPS = [
-  { n: "01", title: "Post your place", body: "Where you live, where you need to be, and when. It takes two minutes." },
-  { n: "02", title: "Meet your matches", body: "We rank perfect swaps first, then one-way sublets, by dates, distance and budget." },
-  { n: "03", title: "Both say yes", body: "Emails are shared only when you're both interested. From there it's a conversation." },
+  { n: "01", title: "Post your place", body: "Where you are, where you need to be, and when." },
+  { n: "02", title: "Meet your matches", body: "Swaps first, then places to move into and people to take yours." },
+  { n: "03", title: "Both say yes", body: "Emails are shared only when you both connect." },
 ];
 
 const PROMISES = [
-  { title: "Verified people only", body: "Every account uses a .edu or company email. No anonymous listings, fewer scams." },
-  { title: "Private until mutual", body: "Matches see an area, dates and rent. Never your name or email until you both opt in." },
-  { title: "Free for interns", body: "No fees and no middleman. Just a good introduction." },
+  { icon: ShieldIcon, title: "Verified people only", body: "Every account uses a .edu or company email." },
+  { icon: LockIcon, title: "Private until mutual", body: "No names or emails until you both say yes." },
+  { icon: GiftIcon, title: "Free and open source", body: "No fees, no middleman." },
 ];
+
+const FAQ = [
+  {
+    q: "Who can join?",
+    a: "Anyone with a .edu or approved company email. That's how every listing stays verified.",
+  },
+  {
+    q: "Does it cost anything?",
+    a: "No. Flipside is free and open source.",
+  },
+  {
+    q: "Am I allowed to sublet my place?",
+    a: "That's on you to check. Flipside only connects people and isn't part of any sublease or swap. Check what your lease allows. Our safety guide has an email you can send them.",
+  },
+];
+
+const SAMPLE: ScoredMatch = {
+  request_id: "sample",
+  user_id: "sample",
+  type: "swap",
+  score: 140,
+  have_label: "Austin – UT / West Campus",
+  have_type: "studio",
+  have_rent: 1400,
+  have_from: "2027-05-20",
+  have_to: "2027-08-30",
+  want_label: "Boston – Back Bay",
+  want_from: "2027-05-20",
+  want_to: "2027-08-30",
+  max_budget: 1800,
+  notes: "Furnished studio, 5 min walk to campus. My lease runs all summer.",
+  theirs_fits_me: true,
+  theirs_km: 1.9,
+  theirs_overlap_days: 101,
+  mine_fits_them: true,
+  mine_km: 1.2,
+  mine_overlap_days: 101,
+  i_am_interested: false,
+  they_are_interested: true,
+  same_domain: false,
+  their_email_kind: "school",
+  created_at: "2027-03-01",
+};
+
+const SAMPLE_ME: MySide = {
+  have_label: "Boston – Back Bay",
+  want_label: "Austin – UT / West Campus",
+  have_rent: 1650,
+  have_from: "2027-05-18",
+  have_to: "2027-08-28",
+  want_from: "2027-05-18",
+  want_to: "2027-08-28",
+  max_budget: 1800,
+};
+
+function MatchPreview() {
+  return (
+    <div className="relative mx-auto w-full max-w-md">
+      <div className="absolute -inset-8 -z-10 rounded-[2.5rem] bg-gradient-to-br from-sage/80 via-sage/30 to-transparent" />
+      <div className="pointer-events-none" aria-hidden="true">
+        <MatchCardView
+          m={SAMPLE}
+          me={SAMPLE_ME}
+          actions={
+            <span className="btn w-full bg-clay">
+              <SparkIcon className="h-4 w-4" /> Connect back
+            </span>
+          }
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
-    <div>
+    <div className="overflow-x-clip">
       {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 lg:grid-cols-[1.1fr_1fr] lg:pt-24">
-        <div className="space-y-8">
-          <p className="eyebrow">For summer interns &amp; new grads</p>
-          <h1 className="display text-5xl leading-[1.02] sm:text-6xl lg:text-7xl">
-            Wrong side of town?
-            <br />
-            <em className="font-normal text-forest">Meet your flipside.</em>
-          </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-muted">
-            Your internship is across town, or across the country. Somewhere there&apos;s someone with the exact
-            opposite problem: a Boston student headed to Austin while a UT student heads to Boston. Flipside finds
-            them, so you can swap places instead of paying for two.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/login" className="btn px-7 py-3.5 text-base">
-              Find your flipside <span aria-hidden>→</span>
-            </Link>
-            <Link href="#how" className="btn-ghost px-6 py-3.5 text-base">How it works</Link>
-          </div>
-          <p className="text-sm text-muted">
-            90+ cities and campuses, from Seattle and the Bay Area to Boston, Austin and New York.
-          </p>
-        </div>
-        <HeroArt />
-      </section>
-
-      {/* Match kinds */}
-      <section className="border-y border-sand/70 bg-paper">
-        <div className="mx-auto grid max-w-6xl gap-px px-5 sm:grid-cols-3">
-          {MATCH_KINDS.map((k) => (
-            <div key={k.name} className="space-y-2 py-10 sm:px-8 sm:first:pl-0 sm:[&:not(:first-child)]:border-l sm:[&:not(:first-child)]:border-sand/70">
-              <h3 className="display text-2xl">{k.name}</h3>
-              <p className="text-sm leading-relaxed text-muted">{k.body}</p>
+      <section className="relative">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px] bg-[radial-gradient(60%_60%_at_80%_20%,rgb(221_230_218/0.9),transparent_70%),radial-gradient(40%_40%_at_10%_10%,rgb(226_121_76/0.10),transparent_70%)]" />
+        <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
+          <div className="space-y-8">
+            <div className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-sand bg-paper/80 py-1 pl-1 pr-3.5 text-xs text-muted shadow-soft">
+              <span className="rounded-full bg-forest px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cream">Free</span>
+              For summer interns &amp; new grads
             </div>
-          ))}
+            <h1 className="display animate-fade-up text-[3.25rem] leading-[0.98] [animation-delay:80ms] sm:text-7xl lg:text-[5.25rem]">
+              <span className="block text-balance">Wrong side of town?</span>
+              <em className="block text-balance font-normal text-forest">Meet your flipside.</em>
+            </h1>
+            <p className="max-w-md animate-fade-up text-xl leading-relaxed text-muted [animation-delay:160ms]">
+              Swap places with the intern going the other way, instead of paying for two.
+            </p>
+            <div className="flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:240ms]">
+              <Link href="/login" className="btn group px-7 py-3.5 text-base max-sm:w-full">
+                Find your flipside
+                <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </Link>
+              <Link href="#how" className="btn-ghost px-6 py-3.5 text-base max-sm:w-full">How it works</Link>
+            </div>
+          </div>
+          <div className="animate-fade-up [animation-delay:200ms]">
+            <HeroArt />
+          </div>
         </div>
       </section>
 
-      {/* How it works */}
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-24">
-        <div className="mb-14 max-w-2xl space-y-4">
-          <p className="eyebrow">How it works</p>
-          <h2 className="display text-4xl sm:text-5xl">Three steps. No listings to scroll.</h2>
+      {/* Metros */}
+      <section className="border-y border-sand/70 bg-paper/60">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-5 py-7 md:flex-row md:gap-10">
+          <p className="shrink-0 text-xs font-medium uppercase tracking-[0.16em] text-muted">90+ cities &amp; campuses</p>
+          <ul className="flex flex-wrap justify-center gap-x-7 gap-y-2 md:justify-between md:flex-1">
+            {METROS.map((m) => (
+              <li key={m} className="font-serif text-lg italic text-ink/55">{m}</li>
+            ))}
+          </ul>
         </div>
-        <ol className="grid gap-10 sm:grid-cols-3">
-          {STEPS.map((s) => (
-            <li key={s.n} className="space-y-3 border-t border-ink/80 pt-5">
-              <span className="font-serif text-5xl font-light text-clay">{s.n}</span>
-              <h3 className="text-lg font-semibold">{s.title}</h3>
-              <p className="text-sm leading-relaxed text-muted">{s.body}</p>
-            </li>
-          ))}
-        </ol>
+      </section>
+
+      {/* How it works + product preview */}
+      <section id="how" className="scroll-mt-24 border-y border-sand/70 bg-paper/60">
+        <div className="mx-auto grid max-w-6xl items-center gap-16 px-5 py-24 lg:grid-cols-2">
+          <div>
+            <div className="mb-10 space-y-4">
+              <p className="eyebrow">How it works</p>
+              <h2 className="display text-4xl sm:text-5xl">Three steps. No listings to scroll.</h2>
+            </div>
+            <ol className="relative space-y-8 before:absolute before:bottom-6 before:left-[21px] before:top-6 before:w-px before:bg-sand">
+              {STEPS.map((s) => (
+                <li key={s.n} className="relative flex gap-5">
+                  <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sand bg-paper font-serif text-base text-clay shadow-soft">
+                    {s.n}
+                  </span>
+                  <div className="space-y-1 pt-2">
+                    <h3 className="text-lg font-semibold">{s.title}</h3>
+                    <p className="text-sm leading-relaxed text-muted">{s.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <MatchPreview />
+        </div>
       </section>
 
       {/* Trust */}
-      <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="grid gap-6 sm:grid-cols-3">
-          {PROMISES.map((p) => (
-            <div key={p.title} className="card">
-              <h3 className="display mb-2 text-xl">{p.title}</h3>
-              <p className="text-sm leading-relaxed text-muted">{p.body}</p>
-            </div>
+      <section className="px-5 py-24">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-forest px-7 py-14 text-cream sm:px-14 sm:py-16">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_80%_at_100%_0%,rgb(44_106_80/0.9),transparent_70%)]" />
+          <div className="relative mb-12 max-w-2xl space-y-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-clay-light">Trust by default</p>
+            <h2 className="font-serif text-4xl font-medium tracking-tight sm:text-5xl">Built so strangers can trust each other.</h2>
+          </div>
+          <div className="relative grid gap-5 sm:grid-cols-3">
+            {PROMISES.map((p) => (
+              <div key={p.title} className="space-y-3 rounded-2xl border border-cream/10 bg-cream/[0.04] p-6 backdrop-blur">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream/10 text-cream">
+                  <p.icon className="h-5 w-5" />
+                </span>
+                <h3 className="font-serif text-xl">{p.title}</h3>
+                <p className="text-sm leading-relaxed text-cream/70">{p.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto grid max-w-6xl gap-12 px-5 pb-24 lg:grid-cols-[1fr_1.6fr]">
+        <div className="space-y-4">
+          <p className="eyebrow">Questions</p>
+          <h2 className="display text-4xl sm:text-5xl">Good to know</h2>
+        </div>
+        <div className="divide-y divide-sand/80 border-y border-sand/80">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group py-1">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-medium transition hover:text-forest [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sand transition group-open:rotate-180 group-open:bg-forest group-open:text-cream">
+                  <ChevronDownIcon className="h-4 w-4" />
+                </span>
+              </summary>
+              <p className="max-w-2xl pb-5 leading-relaxed text-muted">{f.a}</p>
+            </details>
           ))}
         </div>
       </section>
 
       {/* CTA */}
       <section className="px-5 pb-24">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-forest px-8 py-16 text-center text-cream sm:px-16">
-          <LogoMark className="absolute -right-10 -top-10 h-56 w-56 opacity-10" />
-          <h2 className="font-serif text-4xl font-medium tracking-tight sm:text-5xl">
-            Your commute is someone else&apos;s doorstep.
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-sand bg-paper px-8 py-16 text-center shadow-soft sm:px-16 sm:py-20">
+          <LogoMark className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 opacity-[0.06]" />
+          <LogoMark className="pointer-events-none absolute -bottom-20 -right-14 h-72 w-72 rotate-180 opacity-[0.06]" />
+          <h2 className="display relative mx-auto max-w-3xl text-4xl sm:text-6xl">
+            Your commute is someone else&apos;s <em className="font-normal text-forest">doorstep.</em>
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-cream/75">
-            The sooner you post, the better your odds. Most interns sort out housing between April and June.
-          </p>
-          <Link
-            href="/login"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-cream px-7 py-3.5 font-medium text-forest transition hover:bg-paper"
-          >
-            Find your flipside <span aria-hidden>→</span>
+          <p className="relative mx-auto mt-5 max-w-xl text-muted">Most interns sort out housing by June.</p>
+          <Link href="/login" className="btn group relative mt-9 px-7 py-3.5 text-base">
+            Find your flipside
+            <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" />
           </Link>
         </div>
       </section>

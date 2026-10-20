@@ -86,7 +86,8 @@ npm run lint
 | `supabase/migrations/` | Schema, RLS policies and RPCs (`find_matches`, `my_connections`, `public_demand`, …) |
 | `supabase/tests/` | SQL tests for matching, privacy and permissions |
 | `lib/matching.ts` | Classification and ranking |
-| `lib/places.ts` | Preset areas: 90+ intern hubs and campuses |
+| `lib/places.ts` | Curated intern hubs and neighborhoods, ranked first in search |
+| `lib/place-index.ts` | Server-side search over hubs plus every US city, ZIP and college (`lib/data/us-places.json`, built by `npm run places:build` from Census + IPEDS) |
 | `app/` | Pages, Server Actions (`app/actions.ts`) and the digest cron (`app/api/cron/digest`) |
 
 ## Self-hosting

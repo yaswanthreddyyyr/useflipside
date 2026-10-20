@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { findPlace } from "@/lib/places";
+import { findPlace } from "@/lib/place-index";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; message?: string };
@@ -58,6 +58,11 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
+  if (fd.get("ack") !== "on") {
+    const { data: existing } = await supabase.from("requests").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (!existing) return { error: "Please confirm you'll check your lease's sublet policy yourself." };
+  }
 
   const offering = fd.get("offering") === "on";
   const seeking = fd.get("seeking") === "on";
@@ -168,7 +173,7 @@ async function notifyInterest(fromUser: string, toUser: string) {
       to.email,
       "Someone on Flipside wants to connect",
       `Someone whose housing fits yours wants to connect.\n\n` +
-        `Open your matches and click "Interested" on theirs to exchange contact info: ${siteUrl()}/matches`,
+        `Open your matches and tap "Connect back" to exchange contact info: ${siteUrl()}/matches`,
     );
   }
 }

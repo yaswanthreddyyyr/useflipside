@@ -7,35 +7,45 @@ export const alt = "Flipside: wrong side of town? Meet your flipside.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const C = { cream: "#f6f1e7", paper: "#fffdf8", sand: "#e6dcc8", ink: "#1d1a16", muted: "#6e655a", forest: "#1f4d3a", clay: "#c0623a", sage: "#dfe7dc" };
+const C = { cream: "#f5f0e6", paper: "#fffdf9", sand: "#e7dfcf", ink: "#1a1714", muted: "#6b6258", forest: "#1d4a37", clay: "#c25e35", sage: "#dde6da" };
 
-function Ticket({ who, lives, works, accent, rotate }: { who: string; lives: string; works: string; accent: string; rotate: string }) {
+function Ticket({ who, lives, works, dates, detail, accent }: { who: string; lives: string; works: string; dates: string; detail: string; accent: string }) {
+  const label = { fontFamily: "Inter", fontSize: 13, letterSpacing: 2, color: C.muted };
   return (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
-        width: 300,
+        width: 420,
         background: C.paper,
-        border: `2px solid ${C.sand}`,
-        borderRadius: 24,
+        borderRadius: 26,
         overflow: "hidden",
-        transform: `rotate(${rotate})`,
-        boxShadow: "0 18px 40px -20px rgba(29,26,22,0.35)",
+        boxShadow: "0 24px 48px -20px rgba(26,23,20,0.35)",
       }}
     >
-      <div style={{ height: 10, background: accent }} />
-      <div style={{ display: "flex", flexDirection: "column", padding: "22px 26px", gap: 14 }}>
-        <div style={{ fontFamily: "Inter", fontSize: 18, color: C.muted }}>{who}</div>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontFamily: "Inter", fontSize: 14, letterSpacing: 2, color: C.muted }}>LIVES IN</div>
-          <div style={{ fontFamily: "Fraunces", fontSize: 38, color: C.ink }}>{lives}</div>
+      <div style={{ height: 6, background: accent }} />
+      <div style={{ display: "flex", flexDirection: "column", padding: "22px 28px 20px", gap: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", ...label }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ width: 8, height: 8, borderRadius: 8, background: accent }} />
+            {who}
+          </div>
+          <div>{dates}</div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", borderTop: `2px dashed ${C.sand}`, paddingTop: 12 }}>
-          <div style={{ fontFamily: "Inter", fontSize: 14, letterSpacing: 2, color: C.muted }}>WORKS IN</div>
-          <div style={{ fontFamily: "Fraunces", fontSize: 38, color: C.muted }}>{works}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={label}>LIVES IN</div>
+            <div style={{ fontFamily: "Fraunces", fontSize: 40, color: C.ink }}>{lives}</div>
+          </div>
+          <div style={{ fontFamily: "Inter", fontSize: 28, color: C.muted, marginBottom: 10 }}>→</div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+            <div style={label}>WORKS IN</div>
+            <div style={{ fontFamily: "Fraunces", fontSize: 40, color: C.muted }}>{works}</div>
+          </div>
         </div>
       </div>
+      <div style={{ display: "flex", margin: "0 18px", borderTop: `2px dashed ${C.sand}` }} />
+      <div style={{ display: "flex", padding: "16px 28px", fontFamily: "Inter", fontSize: 16, color: C.muted }}>{detail}</div>
     </div>
   );
 }
@@ -53,14 +63,9 @@ export default async function OpengraphImage() {
       <div style={{ display: "flex", width: "100%", height: "100%", background: C.cream, padding: "64px 72px" }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 620 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <svg width="44" height="44" viewBox="0 0 32 32">
-              <circle cx="16" cy="16" r="16" fill={C.forest} />
-              <g fill="none" stroke={C.cream} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9.5 14a7 7 0 0 1 12.2-3.6" />
-                <path d="M22.5 6.8v3.9h-3.9" />
-                <path d="M22.5 18a7 7 0 0 1-12.2 3.6" />
-                <path d="M9.5 25.2v-3.9h3.9" />
-              </g>
+            <svg width="46" height="46" viewBox="0 0 32 32">
+              <path d="M2 15.25a11 11 0 0 1 22 0z" fill={C.forest} />
+              <path d="M8 16.75a11 11 0 0 0 22 0z" fill={C.clay} />
             </svg>
             <div style={{ fontFamily: "Fraunces", fontSize: 34, color: C.ink }}>Flipside</div>
           </div>
@@ -75,10 +80,10 @@ export default async function OpengraphImage() {
         <div style={{ display: "flex", flex: 1, position: "relative" }}>
           <div style={{ position: "absolute", left: 30, top: 40, right: 0, bottom: 40, background: C.sage, borderRadius: 40 }} />
           <div style={{ position: "absolute", left: 0, top: 0, display: "flex" }}>
-            <Ticket who="You" lives="Boston" works="Austin" accent={C.clay} rotate="-3deg" />
+            <Ticket who="YOU" lives="Boston" works="Austin" dates="MAY 18 – AUG 28" detail="1 bedroom · $1,650/mo" accent={C.clay} />
           </div>
           <div style={{ position: "absolute", right: 0, bottom: 0, display: "flex" }}>
-            <Ticket who="Your flipside" lives="Austin" works="Boston" accent={C.forest} rotate="2deg" />
+            <Ticket who="YOUR FLIPSIDE" lives="Austin" works="Boston" dates="MAY 20 – AUG 30" detail="Studio · $1,400/mo" accent={C.forest} />
           </div>
         </div>
       </div>

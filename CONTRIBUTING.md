@@ -12,8 +12,8 @@ npm test && npm run test:sql && npm run lint
 
 ## Good first contributions
 
-### Add a city or campus
-Add an entry to `PLACES` in [`lib/places.ts`](lib/places.ts):
+### Add an intern hub
+Every US city, ZIP code and college is already searchable (see [`scripts/build-places.ts`](scripts/build-places.ts); regenerate with `npm run places:build`). Curated hubs are for neighborhoods interns actually search for, and rank first. Add one to `PLACES` in [`lib/places.ts`](lib/places.ts):
 
 ```ts
 { id: "ann-arbor", label: "Ann Arbor – University of Michigan", metro: "Chicago & Midwest", lat: 42.2780, lng: -83.7382 },
