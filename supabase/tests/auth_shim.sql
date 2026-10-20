@@ -11,3 +11,6 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- Supabase also lets the API roles execute every new function by default; mirror that
+-- so a missing `revoke` on a security definer function fails the tests.
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;

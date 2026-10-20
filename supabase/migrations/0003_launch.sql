@@ -139,23 +139,28 @@ create table public.outcomes (
 
 alter table public.outcomes enable row level security;
 
-create or replace function public.is_connected(a uuid, b uuid)
+-- Whether the CALLER is mutually connected to `other`. Pinned to auth.uid() so it
+-- can't be used to probe connections between two other people.
+create function public.is_connected_to(other uuid)
 returns boolean
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from public.interests where from_user = a and to_user = b)
-     and exists (select 1 from public.interests where from_user = b and to_user = a);
+  select exists (select 1 from public.interests where from_user = auth.uid() and to_user = other)
+     and exists (select 1 from public.interests where from_user = other and to_user = auth.uid());
 $$;
+
+revoke execute on function public.is_connected_to(uuid) from public, anon;
+grant execute on function public.is_connected_to(uuid) to authenticated;
 
 create policy "outcomes: read own" on public.outcomes
   for select using (user_id = auth.uid());
 create policy "outcomes: insert own for connections" on public.outcomes
-  for insert with check (user_id = auth.uid() and public.is_connected(auth.uid(), other_user));
-create policy "outcomes: update own" on public.outcomes
-  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for insert with check (user_id = auth.uid() and public.is_connected_to(other_user));
+create policy "outcomes: update own for connections" on public.outcomes
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_connected_to(other_user));
 
 -- my_connections() now also returns my reported outcome for each connection.
 drop function public.my_connections();

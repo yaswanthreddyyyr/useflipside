@@ -166,6 +166,18 @@ end $$;
 do $$ begin
   if (select my_outcome from my_connections()) <> 'swapped' then raise exception 'FAIL: my_outcome not returned'; end if;
 end $$;
+-- is_connected_to only answers for the caller.
+do $$ begin
+  if not is_connected_to('00000000-0000-0000-0000-00000000000b') then raise exception 'FAIL: A should be connected to B'; end if;
+  if is_connected_to('00000000-0000-0000-0000-00000000000c') then raise exception 'FAIL: A is not connected to C'; end if;
+end $$;
+-- An outcome can't be re-pointed at someone you're not connected to.
+do $$ begin
+  update outcomes set other_user = '00000000-0000-0000-0000-00000000000c'
+  where other_user = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'FAIL: outcome re-pointed at a non-connection';
+exception when insufficient_privilege then null;
+end $$;
 do $$ begin
   perform * from admin_metrics;
   raise exception 'FAIL: authenticated read admin_metrics';
@@ -224,6 +236,26 @@ do $$ declare m record; begin
   if m.users <> 8 or m.connections <> 1 or m.deals_reported <> 1 then
     raise exception 'FAIL: admin_metrics wrong: %', m;
   end if;
+end $$;
+
+-- Regression guard: every SECURITY DEFINER function in public that the API roles can
+-- call must be on this list. A new function without a revoke fails here.
+do $$ declare leaked text;
+begin
+  select string_agg(r.rolname || ':' || p.proname, ', ' order by r.rolname, p.proname) into leaked
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
+  cross join (values ('anon'), ('authenticated')) as r(rolname)
+  where p.prosecdef
+    and has_function_privilege(r.rolname, p.oid, 'execute')
+    and (r.rolname, p.proname) not in (
+      ('anon', 'email_domain_allowed'), ('anon', 'public_demand'),
+      ('authenticated', 'email_domain_allowed'), ('authenticated', 'public_demand'),
+      ('authenticated', 'find_matches'), ('authenticated', 'my_connections'),
+      ('authenticated', 'is_connected_to'),
+      ('anon', 'handle_new_user'), ('authenticated', 'handle_new_user')  -- trigger function, not callable via the API
+    );
+  if leaked is not null then raise exception 'FAIL: privileged functions exposed to API roles: %', leaked; end if;
 end $$;
 
 select 'ALL SQL TESTS PASSED' as result;
