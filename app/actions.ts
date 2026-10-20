@@ -181,3 +181,37 @@ export async function reportUser(fd: FormData) {
   await supabase.from("reports").insert({ reported_user: reported, reason: reason.slice(0, 1000) });
   revalidatePath("/matches");
 }
+
+// ---------------------------------------------------------------------------
+// Outcomes & settings
+// ---------------------------------------------------------------------------
+
+const OUTCOMES = ["swapped", "subleased", "no_deal"] as const;
+
+export async function recordOutcome(fd: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const other = str(fd, "other_user");
+  const result = str(fd, "result");
+  if (!other || !OUTCOMES.includes(result as (typeof OUTCOMES)[number])) return;
+
+  await supabase
+    .from("outcomes")
+    .upsert({ user_id: user.id, other_user: other, result }, { onConflict: "user_id,other_user" });
+  revalidatePath("/connections");
+}
+
+export async function setEmailDigest(fd: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  await supabase.from("profiles").update({ email_digest: fd.get("on") === "true" }).eq("id", user.id);
+  revalidatePath("/matches");
+}

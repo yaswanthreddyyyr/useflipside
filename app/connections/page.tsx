@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { recordOutcome } from "@/app/actions";
 import { createClient } from "@/lib/supabase/server";
 
 type Connection = {
@@ -13,7 +14,37 @@ type Connection = {
   want_label: string | null;
   want_from: string | null;
   want_to: string | null;
+  my_outcome: "swapped" | "subleased" | "no_deal" | null;
 };
+
+const OUTCOME_OPTIONS = [
+  { value: "swapped", label: "We swapped 🎉" },
+  { value: "subleased", label: "We subleased 🎉" },
+  { value: "no_deal", label: "Didn't work out" },
+] as const;
+
+function OutcomeButtons({ c }: { c: Connection }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-sand pt-4 text-sm">
+      <span className="mr-1 text-muted">{c.my_outcome ? "Thanks! You said:" : "Did it work out?"}</span>
+      {OUTCOME_OPTIONS.map((o) => (
+        <form key={o.value} action={recordOutcome}>
+          <input type="hidden" name="other_user" value={c.user_id} />
+          <input type="hidden" name="result" value={o.value} />
+          <button
+            className={`rounded-full border px-3 py-1 transition ${
+              c.my_outcome === o.value
+                ? "border-forest bg-forest text-cream"
+                : "border-sand bg-paper text-ink hover:border-ink/30"
+            }`}
+          >
+            {o.label}
+          </button>
+        </form>
+      ))}
+    </div>
+  );
+}
 
 export default async function ConnectionsPage() {
   const supabase = await createClient();
@@ -49,7 +80,8 @@ export default async function ConnectionsPage() {
           {connections.map((c) => {
             const name = c.display_name ?? "Your flipside";
             return (
-              <li key={c.user_id} className="card flex flex-col gap-5 sm:flex-row sm:items-center">
+              <li key={c.user_id} className="card space-y-4">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sage font-serif text-2xl text-forest">
                   {name[0].toUpperCase()}
                 </div>
@@ -70,6 +102,8 @@ export default async function ConnectionsPage() {
                 >
                   Email {c.email}
                 </a>
+                </div>
+                <OutcomeButtons c={c} />
               </li>
             );
           })}

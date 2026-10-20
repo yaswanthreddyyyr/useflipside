@@ -87,16 +87,12 @@ begin
   end if;
 end $$;
 
--- Domain signals must not work for anon.
-reset role;
-set role anon;
+-- Signed-in users can't run matching on behalf of someone else.
 do $$ begin
-  perform * from domain_signals('00000000-0000-0000-0000-00000000000b');
-  raise exception 'FAIL: anon called domain_signals';
+  perform * from find_matches_for('00000000-0000-0000-0000-00000000000b');
+  raise exception 'FAIL: authenticated called find_matches_for';
 exception when insufficient_privilege then null;
 end $$;
-reset role;
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 
 -- A cannot see anyone's email directly, and has no connections yet.
 do $$ declare n int; begin
@@ -154,5 +150,80 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Launch features (0003)
+-- ---------------------------------------------------------------------------
+
+-- Outcomes: only for mutual connections, only your own rows.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into outcomes (other_user, result) values ('00000000-0000-0000-0000-00000000000b', 'swapped');
+do $$ begin
+  insert into outcomes (other_user, result) values ('00000000-0000-0000-0000-00000000000c', 'swapped');
+  raise exception 'FAIL: outcome recorded for a non-connection';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  if (select my_outcome from my_connections()) <> 'swapped' then raise exception 'FAIL: my_outcome not returned'; end if;
+end $$;
+do $$ begin
+  perform * from admin_metrics;
+  raise exception 'FAIL: authenticated read admin_metrics';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform * from connections_due_for_nudge();
+  raise exception 'FAIL: authenticated called connections_due_for_nudge';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- Public demand hides counts under 3, then shows them once there are 3.
+set role anon;
+do $$ begin
+  if (select count(*) from public_demand()) <> 0 then raise exception 'FAIL: small counts leaked'; end if;
+end $$;
+reset role;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000011', 'g@uw.edu'),
+  ('00000000-0000-0000-0000-000000000012', 'h@uw.edu');
+insert into requests (user_id, have_label, have_lat, have_lng, have_from, have_to) values
+  ('00000000-0000-0000-0000-000000000011', 'Bellevue – Downtown', 47.6145, -122.1927, '2026-06-01', '2026-08-31'),
+  ('00000000-0000-0000-0000-000000000012', 'Bellevue – Downtown', 47.6145, -122.1927, '2026-06-01', '2026-08-31');
+set role anon;
+do $$ begin
+  if (select listings from public_demand() where label = 'Bellevue – Downtown' and kind = 'have') <> 3 then
+    raise exception 'FAIL: public_demand should show 3 Bellevue listings';
+  end if;
+  if (select count(*) from public_demand()) <> 1 then raise exception 'FAIL: other small counts leaked'; end if;
+end $$;
+reset role;
+
+-- Service role (digest job): matching for any user, nudges, metrics.
+set role service_role;
+do $$ begin
+  if (select count(*) from find_matches_for('00000000-0000-0000-0000-00000000000a')) <> 5 then
+    raise exception 'FAIL: find_matches_for(A) expected 5, got %', (select count(*) from find_matches_for('00000000-0000-0000-0000-00000000000a'));
+  end if;
+end $$;
+reset role;
+
+update interests set created_at = now() - interval '14 days 6 hours'
+where from_user in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+set role service_role;
+do $$ begin
+  -- A already reported an outcome; only B should be nudged.
+  if (select array_agg(email) from connections_due_for_nudge()) <> array['b@uw.edu'] then
+    raise exception 'FAIL: nudge list wrong: %', (select array_agg(email) from connections_due_for_nudge());
+  end if;
+end $$;
+reset role;
+
+do $$ declare m record; begin
+  select * into m from admin_metrics order by week desc limit 1;
+  if m.users <> 8 or m.connections <> 1 or m.deals_reported <> 1 then
+    raise exception 'FAIL: admin_metrics wrong: %', m;
+  end if;
+end $$;
 
 select 'ALL SQL TESTS PASSED' as result;

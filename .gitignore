@@ -43,3 +43,6 @@ next-env.d.ts
 
 # second dev server (scripts/dev-local.sh)
 /.next-local/
+
+# Launch drafts and O-1 evidence: never commit (repo goes public on launch day)
+/private/

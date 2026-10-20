@@ -1,39 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { reportUser, setInterest } from "@/app/actions";
+import { reportUser, setEmailDigest, setInterest } from "@/app/actions";
 import { rankMatches, type Candidate, type MatchType, type ScoredMatch } from "@/lib/matching";
-import { PLACE_TYPES } from "@/lib/places";
+import { describeMatch } from "@/lib/describe";
 import { createClient } from "@/lib/supabase/server";
 
 const fmtDate = (d: string | null) =>
   d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-const placeType = (t: string | null) => (PLACE_TYPES.find((p) => p.value === t)?.label ?? "place").toLowerCase();
 
 const TAG: Record<MatchType, { label: string; className: string }> = {
   swap: { label: "⇄ Swap", className: "bg-forest text-cream" },
   move_in: { label: "Place for you", className: "bg-clay/15 text-clay" },
   move_out: { label: "Could take your place", className: "bg-ink/10 text-ink" },
 };
-
-// One plain-English headline + explanation per match type.
-function describe(m: ScoredMatch): { title: string; body: string } {
-  if (m.type === "swap") {
-    return {
-      title: `Swap with someone in ${m.have_label}`,
-      body: `They need a place near ${m.want_label}, and yours fits. You trade places.`,
-    };
-  }
-  if (m.type === "move_in") {
-    return {
-      title: `A ${placeType(m.have_type)} in ${m.have_label}`,
-      body: "They're leaving it for the summer, right where you need to be.",
-    };
-  }
-  return {
-    title: `Someone needs a place near ${m.want_label}`,
-    body: "Your place could work for them while you're away.",
-  };
-}
 
 function Fact({ icon, children }: { icon: string; children: React.ReactNode }) {
   return (
@@ -46,7 +25,7 @@ function Fact({ icon, children }: { icon: string; children: React.ReactNode }) {
 
 function MatchCard({ m }: { m: ScoredMatch }) {
   const mutual = m.i_am_interested && m.they_are_interested;
-  const { title, body } = describe(m);
+  const { title, body } = describeMatch(m);
   const showsTheirPlace = m.type !== "move_out";
 
   return (
@@ -135,7 +114,11 @@ export default async function MatchesPage() {
     .maybeSingle();
   if (!me) redirect("/request");
 
-  const { data, error } = await supabase.rpc("find_matches");
+  const [{ data, error }, { data: profile }] = await Promise.all([
+    supabase.rpc("find_matches"),
+    supabase.from("profiles").select("email_digest").eq("id", user.id).single(),
+  ]);
+  const digestOn = profile?.email_digest ?? true;
   const matches = rankMatches((data ?? []) as Candidate[], me);
 
   return (
@@ -177,6 +160,12 @@ export default async function MatchesPage() {
           ))}
         </ul>
       )}
+
+      <form action={setEmailDigest} className="flex items-center justify-center gap-2 pt-4 text-xs text-muted">
+        <input type="hidden" name="on" value={digestOn ? "false" : "true"} />
+        <span>Daily email when new matches appear: {digestOn ? "on" : "off"}.</span>
+        <button className="text-forest underline-offset-2 hover:underline">Turn {digestOn ? "off" : "on"}</button>
+      </form>
     </div>
   );
 }

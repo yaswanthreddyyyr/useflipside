@@ -23,6 +23,7 @@ export type Candidate = {
   they_are_interested: boolean;
   same_domain: boolean;
   their_email_kind: "school" | "company" | null;
+  created_at: string;
 };
 
 export type MyRequest = {
