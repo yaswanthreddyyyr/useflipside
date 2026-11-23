@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Prose } from "@/components/prose";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Privacy · Flipside" };
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy",
+  title: "Privacy · Flipside",
+  description: "What Flipside collects, why, and who can see it. No ads, no data sales, cookie-free analytics.",
+});
 
 export default function PrivacyPage() {
   return (

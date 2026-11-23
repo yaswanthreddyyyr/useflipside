@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { Prose } from "@/components/prose";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Safety · Flipside" };
+export const metadata: Metadata = pageMetadata({
+  path: "/safety",
+  title: "Safety · Flipside",
+  description:
+    "How to swap or sublet safely as an intern: rental scam red flags, what to verify before paying, and a template email to ask your landlord about subletting.",
+});
 
 const LANDLORD_EMAIL = `Hi [landlord / property manager],
 

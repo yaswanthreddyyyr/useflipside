@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRightIcon,
@@ -8,10 +9,19 @@ import {
   SparkIcon,
   SwapIcon,
 } from "@/components/icons";
+import { JsonLd } from "@/components/json-ld";
 import { MatchCardView, type MySide } from "@/components/match-card";
 import { LogoMark } from "@/components/logo";
 import { Ticket } from "@/components/ticket";
 import type { ScoredMatch } from "@/lib/matching";
+import { pageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = pageMetadata({
+  path: "/",
+  title: "Flipside: housing swaps for interns",
+  description:
+    "Free, open-source housing swaps for summer interns and new grads. Get matched with someone whose place is where you need to be, across 90+ US cities.",
+});
 
 function HeroArt() {
   return (
@@ -83,6 +93,10 @@ const FAQ = [
     a: "Anyone with a .edu or approved company email. That's how every listing stays verified.",
   },
   {
+    q: "Is it only for summer interns?",
+    a: "No. It's built around internships, but it works for anyone with a school or company email who needs a place in another city for a few weeks to a few months: co-op students, grad students doing summer research, rotational programs, or a temporary work relocation.",
+  },
+  {
     q: "Does it cost anything?",
     a: "No. Flipside is free and open source.",
   },
@@ -150,9 +164,49 @@ function MatchPreview() {
   );
 }
 
+const HOME_SCHEMA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      applicationCategory: "LifestyleApplication",
+      operatingSystem: "Web",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+      audience: {
+        "@type": "Audience",
+        audienceType:
+          "Summer interns and new graduates, plus co-op students, graduate students, rotational programs and temporary work relocations",
+      },
+      areaServed: { "@type": "Country", name: "United States" },
+      featureList: [
+        "Two-way apartment swaps between cities",
+        "Sublet matching for one-way moves",
+        "Verified .edu and company emails only",
+        "Contact details shared only after both people connect",
+      ],
+      publisher: { "@id": `${SITE_URL}/#org` },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      mainEntity: FAQ.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ],
+};
+
 export default function Home() {
   return (
     <div className="overflow-x-clip">
+      <JsonLd data={HOME_SCHEMA} />
       {/* Hero */}
       <section className="relative">
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px] bg-[radial-gradient(60%_60%_at_80%_20%,rgb(221_230_218/0.9),transparent_70%),radial-gradient(40%_40%_at_10%_10%,rgb(226_121_76/0.10),transparent_70%)]" />

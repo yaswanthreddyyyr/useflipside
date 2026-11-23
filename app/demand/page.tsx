@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, ChartIcon, HomeIcon, PinIcon } from "@/components/icons";
 import { findPlaceByLabel } from "@/lib/place-index";
+import { NOINDEX } from "@/lib/site";
 import { createClient } from "@supabase/supabase-js";
 
 export const metadata: Metadata = {
   title: "Live intern housing demand · Flipside",
   description: "Where interns need housing right now, and where places are opening up. Updated live.",
+  // Unlisted until we have traction: reachable by link, kept out of search and AI indexes.
+  robots: NOINDEX,
 };
 
 type Row = { label: string; kind: "have" | "want"; listings: number };

@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Prose } from "@/components/prose";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Terms · Flipside" };
+export const metadata: Metadata = pageMetadata({
+  path: "/terms",
+  title: "Terms · Flipside",
+  description: "Flipside's short terms of use. Flipside only makes introductions and is not a party to any lease, sublease or swap.",
+});
 
 export default function TermsPage() {
   return (

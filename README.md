@@ -63,7 +63,7 @@ Sublet sites are city-by-city listing boards. Flipside is a **matcher**: tell it
 You need Node 20+ and Docker.
 
 ```bash
-git clone https://github.com/useflipside/flipside && cd flipside
+git clone https://github.com/yaswanthreddyyyr/flipside && cd flipside
 npm install
 npx supabase start     # local Postgres + auth, runs migrations and seeds demo users
 npm run dev:local      # http://localhost:3001

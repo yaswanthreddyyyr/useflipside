@@ -4,8 +4,10 @@ import Link from "next/link";
 import Script from "next/script";
 import { signOut } from "@/app/actions";
 import { DISCLAIMER_SHORT } from "@/components/disclaimer";
+import { JsonLd } from "@/components/json-ld";
 import { Wordmark } from "@/components/logo";
 import { AccountMenu, NavLinks } from "@/components/nav";
+import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import "./globals.css";
 
@@ -13,10 +15,38 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["opsz", "SOFT"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE_URL),
   title: "Flipside: housing swaps for interns",
   description:
     "Living on the wrong side of town for your internship? Flipside matches you with someone whose place is where you need to be.",
+  applicationName: SITE_NAME,
+  openGraph: { siteName: SITE_NAME, type: "website", locale: "en_US" },
+  twitter: { card: "summary_large_image" },
+};
+
+// Site-wide identity for answer engines: who runs this and what the site is.
+const SITE_SCHEMA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#org`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icon.svg`,
+      description: SITE_DESCRIPTION,
+      sameAs: [GITHUB_URL],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      publisher: { "@id": `${SITE_URL}/#org` },
+      inLanguage: "en-US",
+    },
+  ],
 };
 
 export const viewport: Viewport = { themeColor: "#f5f0e6" };
@@ -40,7 +70,7 @@ const FOOTER_LINKS = [
   },
   {
     title: "Community",
-    links: [{ href: "https://github.com/useflipside/flipside", label: "Open source on GitHub" }],
+    links: [{ href: GITHUB_URL, label: "Open source on GitHub" }],
   },
 ];
 
@@ -57,6 +87,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} ${fraunces.variable} flex min-h-screen flex-col font-sans antialiased`}>
+        <JsonLd data={SITE_SCHEMA} />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-cream">
           Skip to content
         </a>

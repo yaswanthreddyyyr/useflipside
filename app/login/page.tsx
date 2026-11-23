@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { LockIcon, ShieldIcon } from "@/components/icons";
 import { LogoMark } from "@/components/logo";
 import { Ticket } from "@/components/ticket";
+import { NOINDEX } from "@/lib/site";
 import { LoginForm } from "./login-form";
+
+export const metadata: Metadata = { title: "Sign in · Flipside", robots: NOINDEX };
 
 export default async function LoginPage({
   searchParams,
