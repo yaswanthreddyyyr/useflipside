@@ -406,4 +406,24 @@ do $$ begin
 end $$;
 reset role;
 
+-- Allowed domains: company list (0005), exact matching, and no public email providers.
+do $$
+declare d text;
+begin
+  if not email_domain_allowed('intern@t-mobile.com') then raise exception 'FAIL: t-mobile.com rejected'; end if;
+  if not email_domain_allowed('Intern@GS.com') then raise exception 'FAIL: domain check is case-sensitive'; end if;
+  if email_domain_allowed('intern@tmobile.com') then raise exception 'FAIL: tmobile.com still allowed'; end if;
+  if email_domain_allowed('x@mail.google.com') then raise exception 'FAIL: company subdomain allowed'; end if;
+  if email_domain_allowed('x@notgoogle.com') then raise exception 'FAIL: suffix match on company domain'; end if;
+  -- Anyone can get an address at these, so none may ever be allowed.
+  foreach d in array array[
+    'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+    'yahoo.com', 'ymail.com', 'aol.com', 'icloud.com', 'me.com', 'mac.com',
+    'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'zoho.com', 'yandex.com',
+    'comcast.net', 'att.net', 'verizon.net', 'sbcglobal.net', 'bloomberg.net'
+  ] loop
+    if email_domain_allowed('x@' || d) then raise exception 'FAIL: public email provider % allowed', d; end if;
+  end loop;
+end $$;
+
 select 'ALL SQL TESTS PASSED' as result;
