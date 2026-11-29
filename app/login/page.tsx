@@ -19,11 +19,15 @@ export default async function LoginPage({
         <LogoMark className="mb-8 h-11 w-11" />
         <h1 className="display text-4xl sm:text-5xl">Welcome to Flipside</h1>
         <p className="mt-3 text-lg text-muted">
-          Sign in with your school or company email. We&apos;ll send you a link, no password needed.
+          Sign in with your school or company account. No password needed.
         </p>
         {error && (
           <p role="alert" className="mt-6 rounded-xl border border-clay/30 bg-clay/10 px-4 py-3 text-sm text-clay">
-            That sign-in link was invalid or expired. Request a new one below.
+            {error === "domain"
+              ? "That Google account isn't a .edu or approved company address. Pick your school or work account, or use your email below."
+              : error === "google"
+                ? "Google sign-in isn't available right now. Use your email below instead."
+                : "That sign-in link was invalid or expired. Request a new one below."}
           </p>
         )}
         <LoginForm next={next} />
