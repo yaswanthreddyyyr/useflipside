@@ -49,6 +49,26 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   return { message: `Check ${email} for a sign-in link.` };
 }
 
+// Starts Google sign-in. The server client stores the PKCE verifier in a cookie, and
+// /auth/callback exchanges the returned code for a session. Domain rules still apply:
+// the signup trigger rejects non-.edu/company addresses, which lands on /login?error=domain.
+export async function signInWithGoogle(fd: FormData) {
+  const next = safeNext(str(fd, "next"));
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error || !data.url) {
+    console.error("signInWithOAuth failed", error?.code, error?.message);
+    redirect("/login?error=google");
+  }
+  redirect(data.url);
+}
+
 const safeNext = (n: string | null) =>
   n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/matches";
 
