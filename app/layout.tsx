@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import Link from "next/link";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 import { signOut } from "@/app/actions";
 import { DISCLAIMER_SHORT } from "@/components/disclaimer";
 import { JsonLd } from "@/components/json-ld";
@@ -145,6 +146,7 @@ export default async function RootLayout({
             </div>
           </div>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
