@@ -40,7 +40,7 @@ const STEPS: Record<Situation, Step[]> = {
 
 const STEP_LABEL: Record<Step, string> = {
   situation: "Your situation",
-  internship: "Where you need to be",
+  internship: "Where you'll work",
   place: "Your place",
   dates: "Dates",
   details: "About you",
@@ -51,11 +51,11 @@ const SITUATIONS: { value: Situation; title: string; body: string; icon: typeof 
   {
     value: "both",
     icon: SwapIcon,
-    title: "I'm moving for an internship and leaving a place behind",
+    title: "I'm moving for work and leaving a place behind",
     body: "Swap with someone going the other way, or hand off your place and find a new one.",
   },
-  { value: "need", icon: KeyIcon, title: "I just need a place to stay", body: "Find someone leaving a place near your internship." },
-  { value: "have", icon: HomeIcon, title: "I just have a place to hand off", body: "Find an intern who needs your place while you're away." },
+  { value: "need", icon: KeyIcon, title: "I just need a place to stay", body: "Find someone leaving a place near where you'll work." },
+  { value: "have", icon: HomeIcon, title: "I just have a place to hand off", body: "Find someone who needs your place while you're away." },
 ];
 
 const DISTANCES = [
@@ -189,7 +189,7 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
 
   const validate = (s: Step): string => {
     if (s === "situation" && !situation) return "Pick the option that fits you best.";
-    if (s === "internship" && !wantPlace) return "Choose the area you need to live in.";
+    if (s === "internship" && !wantPlace) return "Choose where you'll be working.";
     if (s === "place" && !havePlace) return "Choose where your current place is.";
     if (s === "dates") {
       if (!from || !to) return "Add both dates.";
@@ -262,12 +262,12 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
         {step === "internship" && (
           <>
             <div>
-              <h1 className="display text-3xl sm:text-4xl">Where do you need to live?</h1>
-              <p className="mt-2 text-muted">Usually near your internship office.</p>
+              <h1 className="display text-3xl sm:text-4xl">Where will you be working?</h1>
+              <p className="mt-2 text-muted">Your office, lab or campus. We&apos;ll look for places near it.</p>
             </div>
             <PlacePicker value={wantPlace} onChange={setWantPlace} placeholder="Search a city, neighborhood or campus…" />
             <div>
-              <div className="label">How close does it need to be?</div>
+              <div className="label">How far are you willing to commute?</div>
               <div className="grid grid-cols-3 gap-2">
                 {DISTANCES.map((d) => (
                   <Choice key={d.km} selected={radius === d.km} onClick={() => setRadius(d.km)} compact>
@@ -283,8 +283,8 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
         {step === "place" && (
           <>
             <div>
-              <h1 className="display text-3xl sm:text-4xl">Where is the place you&apos;re leaving?</h1>
-              <p className="mt-2 text-muted">Your apartment or room that someone else could use.</p>
+              <h1 className="display text-3xl sm:text-4xl">Where&apos;s your current place?</h1>
+              <p className="mt-2 text-muted">The apartment or room someone could use while you&apos;re away.</p>
             </div>
             <PlacePicker value={havePlace} onChange={setHavePlace} placeholder="Search a city, neighborhood or campus…" />
             <div>
@@ -388,12 +388,12 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
             <dl className="divide-y divide-sand/80 overflow-hidden rounded-2xl border border-sand/80 bg-paper shadow-soft">
               {[
                 needsPlace && {
-                  k: "You need a place near",
+                  k: "Working near",
                   v: target ? `${target.label} · ${DISTANCES.find((d) => d.km === radius)?.sub ?? `${radius} km`}` : "–",
                   s: "internship" as Step,
                 },
                 hasPlace && {
-                  k: "You're leaving",
+                  k: "Your place",
                   v: place
                     ? `${PLACE_TYPES.find((t) => t.value === haveType)?.label} in ${place.label}${haveRent ? ` · $${Number(haveRent).toLocaleString()}/mo` : ""}`
                     : "–",
@@ -402,7 +402,7 @@ export function RequestForm({ defaults, isNew }: { defaults: RequestDefaults; is
                 ...(situation === "both" && placeFrom === from && placeTo === to
                   ? [{ k: "Dates", v: `${fmt(from)} – ${fmt(to)}`, s: "dates" as Step }]
                   : [
-                      needsPlace && { k: "You need it", v: `${fmt(from)} – ${fmt(to)}`, s: "dates" as Step },
+                      needsPlace && { k: "You need housing", v: `${fmt(from)} – ${fmt(to)}`, s: "dates" as Step },
                       hasPlace && { k: "Your place is free", v: `${fmt(placeFrom)} – ${fmt(placeTo)}`, s: "dates" as Step },
                     ]),
                 {
