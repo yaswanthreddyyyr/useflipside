@@ -1,0 +1,27 @@
+name: Add a city or campus
+description: Request a new area in the location picker
+labels: [places, good first issue]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every US city, ZIP code and college is already searchable. This is for neighborhoods and campuses interns actually search for, which rank first. Want to add it yourself? See [Add an intern hub](https://github.com/yaswanthreddyyyr/useflipside/blob/main/CONTRIBUTING.md#add-an-intern-hub).
+  - type: input
+    id: area
+    attributes:
+      label: Area name
+      placeholder: Ann Arbor – University of Michigan
+    validations:
+      required: true
+  - type: input
+    id: metro
+    attributes:
+      label: Metro / region
+      placeholder: Chicago & Midwest
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: Which companies or schools send interns here?
