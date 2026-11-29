@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowRightIcon, ChartIcon, HomeIcon, PinIcon } from "@/components/icons";
 import { findPlaceByLabel } from "@/lib/place-index";
 import { NOINDEX } from "@/lib/site";
@@ -12,10 +13,16 @@ export const metadata: Metadata = {
   robots: NOINDEX,
 };
 
+// Turned off for now: the page 404s and nothing links to it. Flip to true to bring it back,
+// then restore the "Live demand" links in app/layout.tsx and README.md.
+const DEMAND_PAGE_ENABLED = false;
+
 type Row = { label: string; kind: "have" | "want"; listings: number };
 type Area = { label: string; want: number; have: number };
 
 export default async function DemandPage() {
+  if (!DEMAND_PAGE_ENABLED) notFound();
+
   // Aggregate stats only, so an anonymous client is enough.
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

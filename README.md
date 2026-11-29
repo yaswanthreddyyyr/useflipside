@@ -12,7 +12,6 @@
 
 <p align="center">
   <a href="https://useflipside.com">useflipside.com</a> ·
-  <a href="https://useflipside.com/demand">Live demand</a> ·
   <a href="#run-it-locally-in-5-minutes">Run locally</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>

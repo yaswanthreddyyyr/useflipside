@@ -56,7 +56,6 @@ const FOOTER_LINKS = [
     title: "Product",
     links: [
       { href: "/#how", label: "How it works" },
-      { href: "/demand", label: "Live demand" },
       { href: "/login", label: "Get started" },
     ],
   },
@@ -109,7 +108,6 @@ export default async function RootLayout({
             ) : (
               <>
                 <Link href="/#how" className="hidden text-muted transition hover:text-ink sm:inline">How it works</Link>
-                <Link href="/demand" className="hidden text-muted transition hover:text-ink sm:inline">Live demand</Link>
                 <Link href="/login" className="hidden text-muted transition hover:text-ink sm:inline">Sign in</Link>
                 <Link href="/login" className="btn px-4 py-2">Get started</Link>
               </>
