@@ -16,7 +16,7 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axe
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Flipside: housing swaps for interns",
+  title: "Flipside: Summer Sublets & Housing Swaps for Interns",
   description:
     "Living on the wrong side of town for your internship? Flipside matches you with someone whose place is where you need to be.",
   applicationName: SITE_NAME,

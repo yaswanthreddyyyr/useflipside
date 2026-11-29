@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   path: "/safety",
-  title: "Safety · Flipside",
+  title: "Intern Sublet Safety: Scam Red Flags & Landlord Email",
   description:
     "How to swap or sublet safely as an intern: rental scam red flags, what to verify before paying, and a template email to ask your landlord about subletting.",
 });
