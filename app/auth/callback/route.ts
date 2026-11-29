@@ -19,6 +19,13 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       return NextResponse.redirect(`${origin}${req ? next : "/request"}`);
     }
+    // Usually "code verifier" errors: the link was opened in a different browser than the
+    // one that asked for it. /auth/confirm (the email template's link) doesn't have this problem.
+    console.error("exchangeCodeForSession failed", error.code, error.message);
+  } else {
+    // Supabase redirects here with ?error_code=otp_expired when the link was already used,
+    // often by an email security scanner opening it first.
+    console.error("auth callback without code", searchParams.get("error_code"), searchParams.get("error_description"));
   }
 
   return NextResponse.redirect(`${origin}/login?error=link`);

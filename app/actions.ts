@@ -28,11 +28,18 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   if (!email || !email.includes("@")) return { error: "Enter a valid email." };
 
   const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc("email_domain_allowed", { p_email: email });
+  const { data: allowed, error: checkError } = await supabase.rpc("email_domain_allowed", { p_email: email });
+  if (checkError) {
+    // Not the user's fault (e.g. migrations not applied); don't blame their email.
+    console.error("email_domain_allowed failed", checkError.code, checkError.message);
+    return { error: "Sign-in is unavailable right now. Please try again in a few minutes." };
+  }
   if (!allowed) {
     return { error: "Use your .edu or company email so everyone on Flipside is verified." };
   }
 
+  // The sign-in email links to /auth/confirm (supabase/templates/). emailRedirectTo is only
+  // used by Supabase's default templates, which fall back to the /auth/callback code flow.
   const next = str(fd, "next") ?? "/matches";
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -40,6 +47,34 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   });
   if (error) return { error: error.message };
   return { message: `Check ${email} for a sign-in link.` };
+}
+
+const safeNext = (n: string | null) =>
+  n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/matches";
+
+const EMAIL_OTP_TYPES = ["email", "signup", "magiclink"] as const;
+
+// Submitted from /auth/confirm. Spends the one-time token from the sign-in email.
+export async function confirmSignIn(fd: FormData) {
+  const tokenHash = str(fd, "token_hash");
+  const type = str(fd, "type") ?? "email";
+  if (!tokenHash || !EMAIL_OTP_TYPES.includes(type as (typeof EMAIL_OTP_TYPES)[number])) {
+    redirect("/login?error=link");
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: type as (typeof EMAIL_OTP_TYPES)[number],
+  });
+  if (error || !data.user) {
+    console.error("verifyOtp failed", error?.code, error?.message);
+    redirect("/login?error=link");
+  }
+
+  // First-timers go fill in their request; returning users go where they were headed.
+  const { data: req } = await supabase.from("requests").select("id").eq("user_id", data.user.id).maybeSingle();
+  redirect(req ? safeNext(str(fd, "next")) : "/request");
 }
 
 export async function signOut() {
