@@ -92,9 +92,9 @@ npm run lint
 
 ## Self-hosting
 
-1. Create a Supabase project and run the files in `supabase/migrations/` in order.
+1. Create a Supabase project and apply the migrations with the CLI: `supabase link --project-ref <ref>` then `supabase db push` (or set up `.github/workflows/migrate.yml`, which does this on every merge to `main`). Don't paste the SQL into the dashboard: `db push` records what has been applied.
 2. Deploy to Vercel. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` and `CRON_SECRET`. See `.env.local.example`.
-3. In Supabase Auth, set the Site URL and redirect URLs. Configure custom SMTP, because the built-in sender is heavily rate-limited.
+3. In Supabase Auth, turn on **Confirm email**, set the Site URL and redirect URLs, and configure custom SMTP, because the built-in sender is heavily rate-limited.
 
 ## Roadmap
 
