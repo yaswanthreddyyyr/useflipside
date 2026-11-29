@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 export const SITE_NAME = "Flipside";
-export const GITHUB_URL = "https://github.com/yaswanthreddyyyr/flipside";
+export const GITHUB_URL = "https://github.com/yaswanthreddyyyr/useflipside";
 
 // One quotable sentence. Answer engines lift this verbatim, so keep it literal, not clever.
 export const SITE_DESCRIPTION =
