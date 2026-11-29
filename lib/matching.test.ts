@@ -24,6 +24,7 @@ const base: Candidate = {
   they_are_interested: false,
   same_domain: false,
   their_email_kind: "school",
+  created_at: "2026-03-01T00:00:00Z",
 };
 
 const me: MyRequest = {

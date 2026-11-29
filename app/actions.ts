@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { findPlace } from "@/lib/places";
+import { findPlace } from "@/lib/place-index";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; message?: string };
@@ -28,11 +28,18 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   if (!email || !email.includes("@")) return { error: "Enter a valid email." };
 
   const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc("email_domain_allowed", { p_email: email });
+  const { data: allowed, error: checkError } = await supabase.rpc("email_domain_allowed", { p_email: email });
+  if (checkError) {
+    // Not the user's fault (e.g. migrations not applied); don't blame their email.
+    console.error("email_domain_allowed failed", checkError.code, checkError.message);
+    return { error: "Sign-in is unavailable right now. Please try again in a few minutes." };
+  }
   if (!allowed) {
     return { error: "Use your .edu or company email so everyone on Flipside is verified." };
   }
 
+  // The sign-in email links to /auth/confirm (supabase/templates/). emailRedirectTo is only
+  // used by Supabase's default templates, which fall back to the /auth/callback code flow.
   const next = str(fd, "next") ?? "/matches";
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -40,6 +47,54 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   });
   if (error) return { error: error.message };
   return { message: `Check ${email} for a sign-in link.` };
+}
+
+// Starts Google sign-in. The server client stores the PKCE verifier in a cookie, and
+// /auth/callback exchanges the returned code for a session. Domain rules still apply:
+// the signup trigger rejects non-.edu/company addresses, which lands on /login?error=domain.
+export async function signInWithGoogle(fd: FormData) {
+  const next = safeNext(str(fd, "next"));
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error || !data.url) {
+    console.error("signInWithOAuth failed", error?.code, error?.message);
+    redirect("/login?error=google");
+  }
+  redirect(data.url);
+}
+
+const safeNext = (n: string | null) =>
+  n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/matches";
+
+const EMAIL_OTP_TYPES = ["email", "signup", "magiclink"] as const;
+
+// Submitted from /auth/confirm. Spends the one-time token from the sign-in email.
+export async function confirmSignIn(fd: FormData) {
+  const tokenHash = str(fd, "token_hash");
+  const type = str(fd, "type") ?? "email";
+  if (!tokenHash || !EMAIL_OTP_TYPES.includes(type as (typeof EMAIL_OTP_TYPES)[number])) {
+    redirect("/login?error=link");
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: type as (typeof EMAIL_OTP_TYPES)[number],
+  });
+  if (error || !data.user) {
+    console.error("verifyOtp failed", error?.code, error?.message);
+    redirect("/login?error=link");
+  }
+
+  // First-timers go fill in their request; returning users go where they were headed.
+  const { data: req } = await supabase.from("requests").select("id").eq("user_id", data.user.id).maybeSingle();
+  redirect(req ? safeNext(str(fd, "next")) : "/request");
 }
 
 export async function signOut() {
@@ -52,12 +107,33 @@ export async function signOut() {
 // Request
 // ---------------------------------------------------------------------------
 
+// Matches the requests_radius_max check; the form offers up to 25 km.
+const MAX_RADIUS_KM = 50;
+
+// Check constraints from 0004_abuse.sql, by name, in words people can act on.
+const CHECK_MESSAGES: Record<string, string> = {
+  requests_notes_no_contact:
+    "Please leave phone numbers, emails, links and social handles out of your notes. Contact details are shared once you both connect.",
+  profiles_display_name_clean: "Your name can be up to 40 characters, without links or contact details.",
+  profiles_org_clean: "Company or school can be up to 60 characters, without links or contact details.",
+};
+
+function friendlyCheckError(message: string) {
+  const hit = Object.keys(CHECK_MESSAGES).find((name) => message.includes(name));
+  return hit ? CHECK_MESSAGES[hit] : message;
+}
+
 export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormState> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
+  if (fd.get("ack") !== "on") {
+    const { data: existing } = await supabase.from("requests").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (!existing) return { error: "Please confirm you'll check your lease's sublet policy yourself." };
+  }
 
   const offering = fd.get("offering") === "on";
   const seeking = fd.get("seeking") === "on";
@@ -97,18 +173,31 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
     const radius = Number(str(fd, "want_radius_km") ?? 8);
     Object.assign(row, {
       want_label: place.label, want_lat: place.lat, want_lng: place.lng,
-      want_radius_km: Number.isFinite(radius) && radius > 0 ? radius : 8,
+      want_radius_km: Number.isFinite(radius) && radius > 0 && radius <= MAX_RADIUS_KM ? radius : 8,
       want_from: from, want_to: to, max_budget: int(fd, "max_budget"),
     });
   }
 
-  const { error } = await supabase.from("requests").upsert(row, { onConflict: "user_id" });
-  if (error) return { error: error.message };
-
-  await supabase
+  const { error: profileError } = await supabase
     .from("profiles")
     .update({ display_name: str(fd, "display_name"), org: str(fd, "org") })
     .eq("id", user.id);
+  if (profileError) return { error: friendlyCheckError(profileError.message) };
+
+  // Users can't write requests directly (0004_abuse.sql): the place has to come from the
+  // index above, so the write goes through the service role.
+  const admin = createServiceClient();
+  if (!admin) return { error: "Saving is unavailable right now. Please try again later." };
+  const { error } = await admin.from("requests").upsert(row, { onConflict: "user_id" });
+  // PT429 comes from the requests_edit_limit_* triggers (0006_anti_scrape.sql).
+  if (error?.code === "PT429") {
+    return {
+      error: error.message.includes("this week")
+        ? "You've changed your places or dates a lot this week. Try again in a few days, or email us if you're stuck."
+        : "You've changed your places or dates a lot today. Try again tomorrow.",
+    };
+  }
+  if (error) return { error: friendlyCheckError(error.message) };
 
   revalidatePath("/matches");
   redirect("/matches");
@@ -118,7 +207,7 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
 // Interest / connections
 // ---------------------------------------------------------------------------
 
-export async function setInterest(fd: FormData) {
+export async function setInterest(fd: FormData): Promise<FormState> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -126,20 +215,23 @@ export async function setInterest(fd: FormData) {
   if (!user) redirect("/login");
 
   const toUser = str(fd, "to_user");
-  if (!toUser) return;
+  if (!toUser) return {};
 
   if (fd.get("interested") === "false") {
     await supabase.from("interests").delete().eq("from_user", user.id).eq("to_user", toUser);
     revalidatePath("/matches");
-    return;
+    return {};
   }
 
   const { error } = await supabase.from("interests").insert({ from_user: user.id, to_user: toUser });
+  // PT429 comes from the interests_rate_limit trigger.
+  if (error?.code === "PT429") return { error: "You've reached today's connect limit. Try again tomorrow." };
   if (error && error.code !== "23505") throw new Error(error.message);
 
   if (!error) await notifyInterest(user.id, toUser);
   revalidatePath("/matches");
   revalidatePath("/connections");
+  return {};
 }
 
 async function notifyInterest(fromUser: string, toUser: string) {
@@ -153,6 +245,14 @@ async function notifyInterest(fromUser: string, toUser: string) {
   const from = profiles?.find((p) => p.id === fromUser);
   const to = profiles?.find((p) => p.id === toUser);
   if (!from || !to) return;
+
+  // Each email goes out once, however often someone hits Undo and Connect again.
+  const { data: firstTime } = await admin.rpc("claim_notice", {
+    p_kind: reverse ? "match" : "interest",
+    p_from: fromUser,
+    p_to: toUser,
+  });
+  if (!firstTime) return;
 
   if (reverse) {
     const body = (other: typeof from) =>
@@ -168,7 +268,7 @@ async function notifyInterest(fromUser: string, toUser: string) {
       to.email,
       "Someone on Flipside wants to connect",
       `Someone whose housing fits yours wants to connect.\n\n` +
-        `Open your matches and click "Interested" on theirs to exchange contact info: ${siteUrl()}/matches`,
+        `Open your matches and tap "Connect back" to exchange contact info: ${siteUrl()}/matches`,
     );
   }
 }
@@ -179,5 +279,39 @@ export async function reportUser(fd: FormData) {
   const reason = str(fd, "reason");
   if (!reported || !reason) return;
   await supabase.from("reports").insert({ reported_user: reported, reason: reason.slice(0, 1000) });
+  revalidatePath("/matches");
+}
+
+// ---------------------------------------------------------------------------
+// Outcomes & settings
+// ---------------------------------------------------------------------------
+
+const OUTCOMES = ["swapped", "subleased", "no_deal"] as const;
+
+export async function recordOutcome(fd: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const other = str(fd, "other_user");
+  const result = str(fd, "result");
+  if (!other || !OUTCOMES.includes(result as (typeof OUTCOMES)[number])) return;
+
+  await supabase
+    .from("outcomes")
+    .upsert({ user_id: user.id, other_user: other, result }, { onConflict: "user_id,other_user" });
+  revalidatePath("/connections");
+}
+
+export async function setEmailDigest(fd: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  await supabase.from("profiles").update({ email_digest: fd.get("on") === "true" }).eq("id", user.id);
   revalidatePath("/matches");
 }

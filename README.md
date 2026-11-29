@@ -1,55 +1,107 @@
-# Flipside
+<p align="center">
+  <img src="docs/hero.png" alt="Flipside: wrong side of town? Meet your flipside." width="720" />
+</p>
 
-Housing swap and sublease matching for interns. You post where you **have** a place and where you **need** one, plus dates. Flipside finds:
+<h1 align="center">Flipside</h1>
 
-- **Swaps**: you're in Redmond and need Bellevue, they're in Bellevue and need Redmond.
-- **Move-in matches**: someone leaving a place in the area you need.
-- **Move-out matches**: someone arriving where you are now.
+<p align="center">
+  <b>Free, open-source housing swaps for interns.</b><br />
+  Living on the wrong side of town, or the wrong side of the country, for your internship?<br />
+  Flipside finds the person with the opposite problem.
+</p>
 
-Contact details are shared only after **both** people click *Interested*.
+<p align="center">
+  <a href="https://useflipside.com">useflipside.com</a> ·
+  <a href="#run-it-locally-in-5-minutes">Run locally</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Stack: Next.js 15 (App Router) + Supabase (Postgres, magic-link auth, RLS) + Tailwind. Optional emails go through Resend.
+---
 
-## Setup
+## Why
 
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** and run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
-3. Under **Authentication → URL Configuration**, set Site URL to `http://localhost:3000`. Add `http://localhost:3000/auth/callback` (and later your production URL) to Redirect URLs.
-4. Run `cp .env.local.example .env.local` and fill in the URL and publishable key from **Project Settings → API Keys**.
-5. Run `npm install`, then `npm run dev`, and open http://localhost:3000.
+Every summer, thousands of interns relocate for 10–16 weeks. Many end up paying for a place they're not using, or commuting two hours a day. I built Flipside after spending a fall internship commuting from Redmond to Bellevue because I couldn't find housing near the office.
 
-Optional notifications: set `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY`. People then get an email when someone is interested in them and when a match becomes mutual. Without these keys, notifications are skipped.
+Meanwhile, the opposite person almost always exists:
 
-Supabase's built-in email sender is rate-limited to a few emails per hour. Before launch, configure custom SMTP (Resend works) under **Authentication → SMTP**.
+- a Redmond intern who found a place in Bellevue,
+- a UT Austin student interning in Boston while an MIT student interns in Austin,
+- a UW student leaving an empty room in the U District all summer.
 
-## Who can sign up
+Sublet sites are city-by-city listing boards. Flipside is a **matcher**: tell it what you have, what you need and when, and it finds the people who fit.
 
-Signup requires a `.edu` email or a domain listed in `public.allowed_domains`. The check is enforced by a database trigger. To add a company:
+## How it works
 
-```sql
-insert into public.allowed_domains (domain) values ('stripe.com');
+1. **Post your situation.** Where you live now, where you need to be, and your dates. It takes about two minutes.
+2. **See ranked matches.**
+   - **Swaps:** they have your target and need your place.
+   - **Places for you:** someone leaving a place where you need to be.
+   - **People for your place:** someone arriving where you live.
+3. **Connect.** Contact details are shared **only when both people tap Connect**.
+
+<p align="center">
+  <img src="docs/listing.png" alt="Step-by-step listing flow" width="49%" />
+  <img src="docs/matches.png" alt="Matches page" width="49%" />
+</p>
+
+**Trust by default:**
+- Sign-in requires a `.edu` or approved company email, so every listing belongs to a verified student or employee.
+- Matches show a 🎓 *Same school* or 💼 *Same company* badge without revealing the actual domain.
+- Public stats hide any area with fewer than 3 listings.
+
+## Tech
+
+- **Next.js 15** (App Router, Server Actions) + **Tailwind CSS 4**
+- **Supabase**: Postgres, magic-link auth, Row Level Security on every table
+- **Matching in SQL.** `matches_core()` filters candidates by distance (haversine) and date overlap. `lib/matching.ts` then classifies each match as swap, move-in or move-out and ranks it by date coverage, distance, budget and the same-school signal.
+- **Privacy in the database, not just the UI.** Emails are only reachable through `my_connections()`, which requires interest from both sides. RLS and grant behavior is covered by SQL tests.
+- **Daily digest** cron (Vercel) with Resend email.
+
+## Run it locally in 5 minutes
+
+You need Node 20+ and Docker.
+
+```bash
+git clone https://github.com/yaswanthreddyyyr/useflipside && cd useflipside
+npm install
+npx supabase start     # local Postgres + auth, runs migrations and seeds demo users
+npm run dev:local      # http://localhost:3001
 ```
+
+Open http://localhost:3001/dev/login?as=marcus@gatech.edu to sign in as a demo user. This shortcut only exists in local development. Sign-in emails go to the local inbox at http://127.0.0.1:54324.
 
 ## Tests
 
 ```bash
-npm test          # scoring/ranking unit tests (lib/matching.ts)
-npm run test:sql  # migrations + matching + RLS tests in a throwaway Postgres container (needs Docker)
+npm test          # matching and ranking unit tests
+npm run test:sql  # migrations, matching, RLS and privacy tests in a throwaway Postgres (Docker)
+npm run lint
 ```
 
-## Layout
+## Project layout
 
 | Path | What |
 | --- | --- |
-| `supabase/migrations/` | Schema, RLS policies, `find_matches()` and `my_connections()` RPCs |
-| `lib/matching.ts` | Classifies candidates as swap, move-in or move-out, and ranks them |
-| `lib/places.ts` | Preset locations: 90+ intern hubs and university towns. Add more here. |
-| `app/actions.ts` | Server actions: sign in, save request, interest, report |
-| `app/{request,matches,connections}` | Main pages |
+| `supabase/migrations/` | Schema, RLS policies and RPCs (`find_matches`, `my_connections`, `public_demand`, …) |
+| `supabase/tests/` | SQL tests for matching, privacy and permissions |
+| `lib/matching.ts` | Classification and ranking |
+| `lib/places.ts` | Curated intern hubs and neighborhoods, ranked first in search |
+| `lib/place-index.ts` | Server-side search over hubs plus every US city, ZIP and college (`lib/data/us-places.json`, built by `npm run places:build` from Census + IPEDS) |
+| `app/` | Pages, Server Actions (`app/actions.ts`) and the digest cron (`app/api/cron/digest`) |
+
+## Self-hosting
+
+1. Create a Supabase project and apply the migrations with the CLI: `supabase link --project-ref <ref>` then `supabase db push` (or set up `.github/workflows/migrate.yml`, which does this on every merge to `main`). Don't paste the SQL into the dashboard: `db push` records what has been applied.
+2. Deploy to Vercel. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` and `CRON_SECRET`. See `.env.local.example`.
+3. In Supabase Auth, turn on **Confirm email**, set the Site URL and redirect URLs, and configure custom SMTP, because the built-in sender is heavily rate-limited.
 
 ## Roadmap
 
-- 3-way swap cycles (A→B→C→A)
-- Free-text address search with maps autocomplete in place of preset areas
-- Saved alerts when a new match appears
-- Moderation view for `reports`
+- **3-way swap cycles** (Boston → Austin → Seattle → Boston)
+- Free-text address search
+- Photos and video walkthrough links on listings
+- More cities and campuses ([add yours](CONTRIBUTING.md#add-a-city-or-campus))
+
+## License
+
+[AGPL-3.0](LICENSE). You're free to use, modify and self-host Flipside. If you run a modified version as a service, you must share your changes under the same license.

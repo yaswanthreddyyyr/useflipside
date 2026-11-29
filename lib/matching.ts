@@ -23,6 +23,7 @@ export type Candidate = {
   they_are_interested: boolean;
   same_domain: boolean;
   their_email_kind: "school" | "company" | null;
+  created_at: string;
 };
 
 export type MyRequest = {
@@ -55,8 +56,11 @@ export function classify(c: Pick<Candidate, "theirs_fits_me" | "mine_fits_them">
 
 const TYPE_BASE: Record<MatchType, number> = { swap: 100, move_in: 50, move_out: 40 };
 
+/** find_matches() returns at most this many (plus pending connects); see 0006_anti_scrape.sql. */
+export const MATCH_LIMIT = 50;
+
 /**
- * Score 0–~150. Swaps outrank one-way matches; within a type, prefer
+ * Score 0–~150. Mirrored in SQL by find_matches() to pick the top MATCH_LIMIT; keep in step. Swaps outrank one-way matches; within a type, prefer
  * better date coverage, closer distance, and rent within budget.
  */
 export function score(c: Candidate, me: MyRequest): number {

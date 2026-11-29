@@ -1,0 +1,65 @@
+name: Migrate
+
+# Applies supabase/migrations/ to the hosted databases with `supabase db push`, which
+# records what has run, so nothing is skipped or applied twice. Seed data is never pushed.
+#
+# - Merging to main: staging first, then prod (only if staging succeeded).
+# - "Run workflow" button on main: same as a merge (staging, then prod).
+# - "Run workflow" button on any other branch: staging only, to try a migration on
+#   real infrastructure before merging it.
+#
+# Setup (GitHub → Settings):
+#   Secrets → Actions:        SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens)
+#   Environments "staging" and "prod", each with secrets:
+#                             SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD
+#   On "prod": limit deployment branches to main. Optional: add yourself as a required
+#   reviewer to approve each push.
+#
+# Migrations must be backward compatible with the code that is currently live (add
+# columns/functions first, drop them in a later release): Vercel deploys main on its own,
+# so for a minute the old app can run against the new schema or the reverse.
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+      - name: Pending migrations
+        run: supabase db push --remote --dry-run
+      - run: supabase db push --remote --yes
+
+  prod:
+    if: github.ref == 'refs/heads/main'
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+      - name: Pending migrations
+        run: supabase db push --remote --dry-run
+      - run: supabase db push --remote --yes
