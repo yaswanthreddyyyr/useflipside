@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <li>Other signed-in users see your listing&apos;s area, dates, place type, rent or budget, and note. Never your email.</li>
         <li>Your email, name and company are shared only with people you have <strong>both</strong> chosen to connect with.</li>
         <li>
-          The public <a href="/demand">demand page</a> shows only counts per area, and hides any area with fewer than 3
+          If we show public demand by area, it will include only counts per area, and hide any area with fewer than 3
           listings.
         </li>
         <li>We may publish aggregate, anonymous statistics (for example, &ldquo;40% of interns in Seattle need Bellevue&rdquo;).</li>
