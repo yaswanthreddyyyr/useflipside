@@ -18,7 +18,7 @@ import { pageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
   path: "/",
-  title: "Flipside: housing swaps for interns",
+  title: "Flipside: Summer Sublets & Housing Swaps for Interns",
   description:
     "Free, open-source housing swaps for summer interns and new grads. Get matched with someone whose place is where you need to be, across 90+ US cities.",
 });
@@ -77,7 +77,7 @@ const METROS = ["Seattle", "Bay Area", "New York", "Boston", "Austin", "Chicago"
 
 const STEPS = [
   { n: "01", title: "Post your place", body: "Where you are, where you need to be, and when." },
-  { n: "02", title: "Meet your matches", body: "Swaps first, then places to move into and people to take yours." },
+  { n: "02", title: "Meet your matches", body: "Swaps first, then sublets to move into and people to take over your place." },
   { n: "03", title: "Both say yes", body: "Emails are shared only when you both connect." },
 ];
 
@@ -95,6 +95,10 @@ const FAQ = [
   {
     q: "Is it only for summer interns?",
     a: "No. It's built around internships, but it works for anyone with a school or company email who needs a place in another city for a few weeks to a few months: co-op students, grad students doing summer research, rotational programs, or a temporary work relocation.",
+  },
+  {
+    q: "What's the difference between a swap and a sublet?",
+    a: "A sublet is one-way: someone moves into your apartment while you're away, or you move into theirs. A swap is two-way: you each live in the other's place for the summer. Flipside finds both, and shows swaps first because neither of you ends up paying rent twice.",
   },
   {
     q: "Does it cost anything?",
@@ -214,14 +218,14 @@ export default function Home() {
           <div className="space-y-8">
             <div className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-sand bg-paper/80 py-1 pl-1 pr-3.5 text-xs text-muted shadow-soft">
               <span className="rounded-full bg-forest px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cream">Free</span>
-              For summer interns &amp; new grads
+              Summer housing for interns &amp; new grads
             </div>
             <h1 className="display animate-fade-up text-[3.25rem] leading-[0.98] [animation-delay:80ms] sm:text-7xl lg:text-[5.25rem]">
               <span className="block text-balance">Wrong side of town?</span>
               <em className="block text-balance font-normal text-forest">Meet your flipside.</em>
             </h1>
             <p className="max-w-md animate-fade-up text-xl leading-relaxed text-muted [animation-delay:160ms]">
-              Swap places with the intern going the other way, instead of paying for two.
+              Swap apartments with the intern going the other way, or find a summer sublet, instead of paying rent in two cities.
             </p>
             <div className="flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:240ms]">
               <Link href="/login" className="btn group px-7 py-3.5 text-base max-sm:w-full">

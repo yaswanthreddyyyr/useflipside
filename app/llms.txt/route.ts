@@ -26,7 +26,7 @@ It is built around summer internships, but it works for anyone with a school or 
 ## How it works
 
 1. Post your place: where you are, where you need to be, and when.
-2. Meet your matches: swaps first, then places to move into and people to take yours.
+2. Meet your matches: swaps first, then sublets to move into and people to take over your place.
 3. Both say yes: emails are shared only when both people connect.
 
 ## Pages
