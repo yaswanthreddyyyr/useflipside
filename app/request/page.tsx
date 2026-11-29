@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { RequestForm, type RequestDefaults } from "@/components/request-form";
+import { findPlaceByLabel } from "@/lib/place-index";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function RequestPage() {
@@ -14,7 +15,12 @@ export default async function RequestPage() {
     supabase.from("profiles").select("display_name, org").eq("id", user.id).single(),
   ]);
 
-  const defaults: RequestDefaults = { ...(request ?? {}), ...(profile ?? {}) };
+  const defaults: RequestDefaults = {
+    ...(request ?? {}),
+    ...(profile ?? {}),
+    have_place: findPlaceByLabel(request?.have_label) ?? null,
+    want_place: findPlaceByLabel(request?.want_label) ?? null,
+  };
 
   return (
     <div className="px-5 py-14">

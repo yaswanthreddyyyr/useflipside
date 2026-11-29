@@ -1,5 +1,6 @@
-// Preset locations (no maps API key needed): intern hubs plus the universities interns leave behind.
-// Ids and labels are stored on requests, so don't rename existing entries.
+// Curated hubs (neighborhoods interns actually search for), ranked first in search and shown before
+// anyone types. Every other US city, ZIP and college comes from lib/place-index.ts (server only).
+// Labels are stored on requests, so don't rename existing entries.
 export type Place = { id: string; label: string; metro: string; lat: number; lng: number };
 
 export const PLACES: Place[] = [
@@ -109,14 +110,6 @@ export const PLACES: Place[] = [
   { id: "toronto", label: "Toronto – Downtown / UofT", metro: "Canada", lat: 43.6629, lng: -79.3957 },
   { id: "vancouver", label: "Vancouver – Downtown", metro: "Canada", lat: 49.2827, lng: -123.1207 },
 ];
-
-export function findPlace(id: string | null | undefined): Place | undefined {
-  return PLACES.find((p) => p.id === id);
-}
-
-export function findPlaceByLabel(label: string | null | undefined): Place | undefined {
-  return PLACES.find((p) => p.label === label);
-}
 
 export const PLACE_TYPES = [
   { value: "room", label: "Private room" },

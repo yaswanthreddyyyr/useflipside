@@ -10,5 +10,6 @@ export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
 export NEXT_PUBLIC_SITE_URL="http://localhost:3001"
 export RESEND_API_KEY=""
 export DEV_AUTH_BYPASS=1
+export CRON_SECRET=dev-cron-secret
 export NEXT_DIST_DIR=".next-local"
 exec npx next dev -p 3001
