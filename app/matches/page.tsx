@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/buttons";
 import { BellIcon, FlagIcon } from "@/components/icons";
 import { MatchActions, MatchMomentProvider } from "@/components/match-actions";
 import { MatchCardView, type MySide } from "@/components/match-card";
-import { rankMatches, type Candidate, type MatchType, type ScoredMatch } from "@/lib/matching";
+import { MATCH_LIMIT, rankMatches, type Candidate, type MatchType, type ScoredMatch } from "@/lib/matching";
 import { createClient } from "@/lib/supabase/server";
 
 const FILTERS: { value: MatchType | "all"; label: string }[] = [
@@ -94,6 +94,9 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
           {" · "}
           <Link href="/request" className="link">Edit</Link>
         </p>
+        {matches.length >= MATCH_LIMIT && (
+          <p className="text-sm text-muted">Showing your {MATCH_LIMIT} best matches.</p>
+        )}
       </header>
 
       {!me.active && (

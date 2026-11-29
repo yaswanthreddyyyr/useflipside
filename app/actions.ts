@@ -134,6 +134,14 @@ export async function saveRequest(_prev: FormState, fd: FormData): Promise<FormS
   const admin = createServiceClient();
   if (!admin) return { error: "Saving is unavailable right now. Please try again later." };
   const { error } = await admin.from("requests").upsert(row, { onConflict: "user_id" });
+  // PT429 comes from the requests_edit_limit_* triggers (0006_anti_scrape.sql).
+  if (error?.code === "PT429") {
+    return {
+      error: error.message.includes("this week")
+        ? "You've changed your places or dates a lot this week. Try again in a few days, or email us if you're stuck."
+        : "You've changed your places or dates a lot today. Try again tomorrow.",
+    };
+  }
   if (error) return { error: friendlyCheckError(error.message) };
 
   revalidatePath("/matches");

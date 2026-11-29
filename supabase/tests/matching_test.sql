@@ -426,4 +426,104 @@ begin
   end loop;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Anti-scraping (0006)
+-- ---------------------------------------------------------------------------
+
+-- Edit limit: G created a listing above (1). Four search-moving edits are fine, the sixth change isn't.
+set role service_role;
+update requests set have_from = '2026-06-02' where user_id = '00000000-0000-0000-0000-000000000011';
+update requests set have_to = '2026-08-30' where user_id = '00000000-0000-0000-0000-000000000011';
+update requests set have_label = 'Seattle – Downtown', have_lat = 47.6062, have_lng = -122.3321
+  where user_id = '00000000-0000-0000-0000-000000000011';
+update requests set have_label = 'Kirkland', have_lat = 47.6769, have_lng = -122.2060
+  where user_id = '00000000-0000-0000-0000-000000000011';
+do $$ begin
+  update requests set have_label = 'Bothell', have_lat = 47.7623, have_lng = -122.2054
+    where user_id = '00000000-0000-0000-0000-000000000011';
+  raise exception 'FAIL: 6th listing change in a day allowed';
+exception when sqlstate 'PT429' then null;
+end $$;
+-- Edits that don't move the search are still fine, including through an upsert
+-- (an upsert fires BEFORE INSERT triggers even when it updates).
+update requests set notes = 'Quiet, furnished', have_rent = 1500, active = false
+  where user_id = '00000000-0000-0000-0000-000000000011';
+insert into requests (user_id, have_label, have_lat, have_lng, have_from, have_to, notes)
+values ('00000000-0000-0000-0000-000000000011', 'Kirkland', 47.6769, -122.2060, '2026-06-02', '2026-08-30', 'Upserted')
+on conflict (user_id) do update set notes = excluded.notes;
+-- Delete + recreate doesn't reset it.
+delete from requests where user_id = '00000000-0000-0000-0000-000000000011';
+do $$ begin
+  insert into requests (user_id, have_label, have_lat, have_lng, have_from, have_to)
+  values ('00000000-0000-0000-0000-000000000011', 'Bothell', 47.7623, -122.2054, '2026-06-01', '2026-08-31');
+  raise exception 'FAIL: delete + recreate dodged the edit limit';
+exception when sqlstate 'PT429' then null;
+end $$;
+reset role;
+
+-- Weekly cap: H made 13 changes earlier in the week plus its listing today (14). One more, then no.
+insert into request_edit_log (user_id, at)
+select '00000000-0000-0000-0000-000000000012', now() - interval '3 days' from generate_series(1, 13);
+set role service_role;
+update requests set have_to = '2026-08-30' where user_id = '00000000-0000-0000-0000-000000000012';
+do $$ begin
+  update requests set have_to = '2026-08-29' where user_id = '00000000-0000-0000-0000-000000000012';
+  raise exception 'FAIL: 16th listing change in a week allowed';
+exception when sqlstate 'PT429' then null;
+end $$;
+reset role;
+
+do $$ begin
+  if (select count(*) from request_edit_log where user_id = '00000000-0000-0000-0000-000000000011') <> 5 then
+    raise exception 'FAIL: G edit log should have 5 rows, has %',
+      (select count(*) from request_edit_log where user_id = '00000000-0000-0000-0000-000000000011');
+  end if;
+end $$;
+
+-- Users can't see or clear the edit log.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000011');
+do $$ begin
+  delete from request_edit_log;
+  raise exception 'FAIL: authenticated touched request_edit_log';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- Result cap: 60 more places in Bellevue Downtown fit A. A sees the best 50, plus a weak
+-- match who wants to connect, but not an equally weak one who doesn't.
+insert into auth.users (id, email)
+select ('00000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid, 'lister' || n || '@uw.edu'
+from generate_series(1, 60) n;
+insert into requests (user_id, have_label, have_lat, have_lng, have_from, have_to)
+select ('00000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid, 'Bellevue – Downtown', 47.6145, -122.1927,
+       case when n <= 58 then '2026-05-15'::date else '2026-08-31'::date end, '2026-08-31'
+from generate_series(1, 60) n;
+select pg_temp.act_as('00000000-0000-0000-0002-000000000059');
+insert into interests (to_user) values ('00000000-0000-0000-0000-00000000000a');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if (select count(*) from find_matches()) <> 51 then
+    raise exception 'FAIL: find_matches cap: expected 51, got %', (select count(*) from find_matches());
+  end if;
+  if not exists (select 1 from find_matches() where user_id = '00000000-0000-0000-0002-000000000059') then
+    raise exception 'FAIL: low-ranked person who wants to connect was capped out';
+  end if;
+  if exists (select 1 from find_matches() where user_id = '00000000-0000-0000-0002-000000000060') then
+    raise exception 'FAIL: weakest match made the top 50';
+  end if;
+  -- B is a perfect swap and must survive the cap.
+  if not exists (select 1 from find_matches() where user_id = '00000000-0000-0000-0000-00000000000b') then
+    raise exception 'FAIL: best match B was capped out';
+  end if;
+end $$;
+reset role;
+-- The digest still sees everything.
+set role service_role;
+do $$ begin
+  if (select count(*) from find_matches_for('00000000-0000-0000-0000-00000000000a')) < 60 then
+    raise exception 'FAIL: find_matches_for should not be capped';
+  end if;
+end $$;
+reset role;
+
 select 'ALL SQL TESTS PASSED' as result;
